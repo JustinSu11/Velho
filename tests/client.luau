@@ -94,10 +94,11 @@ while runs<RUNS and frames<60*60*25 do
     if frames==400 then key("Perf"); key("Stress"); stressed=true end
     if frames==470 then once("perf") end
   end
-  -- Roblox's camera script locks the mouse every frame. Menus must free it again.
+  -- Roblox's camera script locks the mouse every frame, unless the camera is Scriptable. Menus must switch it off.
   local uis=svc.UserInputService; uis.MouseBehavior=rbx.Enum.MouseBehavior.LockCenter
   local t0=realClock(); hb:Fire(dt); for _,f in render do f(dt) end; drawT=math.max(drawT,realClock()-t0)
   local open=#buttons()>0; local free=uis.MouseBehavior==rbx.Enum.MouseBehavior.Default
+  assert(open==(cam.CameraType==rbx.Enum.CameraType.Scriptable),"only menus should switch the camera script off")
   assert(open==free,open and "mouse is locked while a menu is open" or "mouse is free during play")
 end
 local n=0 for _,d in ws:GetDescendants() do n+=1 end

@@ -375,8 +375,10 @@ local tip = part(Vector3.new(0.24, 0.24, 0.24), Vector3.new(0, 2800, 0), Color3.
 for _, p in { hand, stick, tip } do p.CanCollide = false end
 RunService:BindToRenderStep("Wand", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if not S.wands then return end
-	-- The camera script locks the mouse again every frame, so free it after that while a menu is open.
-	if S.mode == "panel" then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
+	-- Roblox's camera script locks the mouse every frame, so switch it off while a menu is open.
+	local menu = S.mode == "panel"
+	;(workspace.CurrentCamera :: Camera).CameraType = if menu then Enum.CameraType.Scriptable else Enum.CameraType.Custom
+	if menu then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
 	S.kick = math.max(0, (S.kick or 0) - dt * 8)
 	local base = (workspace.CurrentCamera :: Camera).CFrame * CFrame.new(1.1, -0.95 + math.sin(os.clock() * 2) * 0.02, -1.9 + S.kick * 0.25) * CFrame.Angles(math.rad(14 + S.kick * 16), math.rad(8), 0)
 	hand.CFrame, stick.CFrame, tip.CFrame = base, base * CFrame.new(0, 0.12, -0.95), base * CFrame.new(0, 0.12, -1.75)
