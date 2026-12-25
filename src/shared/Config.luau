@@ -37,5 +37,10 @@ return {
 
 	TOWER = {}, -- floors, clock, checkpoints
 
-	PHOENIX = {}, -- going down and being revived
+	PHOENIX = {
+		DOWN_SECONDS = 10,
+		REVIVE_SECONDS = 3,
+		REVIVE_HEALTH = 0.35, -- fraction of maximum health
+		CHARGE_LOSS = 10, -- points spent by the revived player
+	},
 }

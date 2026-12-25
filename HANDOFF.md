@@ -83,7 +83,8 @@ same time share no files, so run them side by side.
   clock, bonus tiers, checkpoints, Arcane Charge.
 
 ### A2. Phoenix and Mana Fracture (Astra)
-- Status: in progress
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Please step Phoenix with a server-validated helper ID to target ID map, including on wipes before transition. Call fracture on each out player run. Sync downLeft and reviveSeconds for the HUD.
 - Files: new src/shared/Phoenix.luau,
   tests/phoenix_test.luau, the PHOENIX block in Config
 - 10 seconds down, 3-second revive at 35% health, and what
