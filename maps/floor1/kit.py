@@ -48,7 +48,7 @@ def arch(x, z, w, h, deep, mat, trim, y=0, n=7, top=None, fill=True):
         top = top or z + h + t
         for s in (-1, 1):       # stepped fill behind the ring
             for lo, hi_, inner in (((0, .4, 1), (.4, .7, .917), (.7, .88, .714), (.88, 1, .475)) if n > 5 else ((0, .7, 1), (.7, 1, .714))):
-                inner = inner / math.cos(math.pi / n / 2) + .01      # stay behind the ring's flat pieces
+                inner = inner / math.cos(math.pi / n / 2) + .045     # stay behind the ring's flat pieces
                 w2 = r + t * .6 - r * inner
                 B(w2, deep - .2, r * (hi_ - lo), mat,
                   (x + s * (r * inner + w2 / 2), y, spring + r * lo))
