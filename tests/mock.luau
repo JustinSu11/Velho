@@ -11,10 +11,10 @@ local propCache={}
 local function findProp(class,prop) local key=class.."."..prop; if propCache[key]~=nil then return propCache[key] end
   local c=class; while c do local k=classInfo(c); local p=k.Properties[prop]; if p then propCache[key]=p; return p end; c=k.Superclass end; propCache[key]=false; return false end
 local function isA(class,want) local c=class; while c do if c==want then return true end; c=classInfo(c).Superclass end return false end
-local SIGNALS={Activated="GuiButton",Heartbeat="RunService",CharacterAdded="Player",JumpRequest="UserInputService",Completed="TweenBase"}
-local DEF={Part={Size=rbx.Vector3.new(4,1,2),CFrame=rbx.CFrame.new(),Transparency=0,Anchored=false},UIScale={Scale=1}}
+local SIGNALS={Activated="GuiButton",Heartbeat="RunService",CharacterAdded="Player",PlayerRemoving="Players",OnServerEvent="BaseRemoteEvent",OnClientEvent="BaseRemoteEvent",JumpRequest="UserInputService",Completed="TweenBase"}
+local DEF={Part={Size=rbx.Vector3.new(4,1,2),CFrame=rbx.CFrame.new(),Transparency=0,Anchored=false},Humanoid={Health=100},UIScale={Scale=1}}
 local mt={}
-local function inst(class) M.created+=1; local o=setmetatable({},mt); rawset(o,"_c",class); rawset(o,"_dead",false); rawset(o,"_par",false); rawset(o,"_p",{Name=class}); rawset(o,"_k",{}); rawset(o,"_s",{}); if DEF[class] then for k,v in DEF[class] do o._p[k]=v end end; return o end
+local function inst(class) M.created+=1; local o=setmetatable({},mt); rawset(o,"_c",class); rawset(o,"_dead",false); rawset(o,"_par",false); rawset(o,"_p",{Name=class}); rawset(o,"_k",{}); rawset(o,"_s",{}); rawset(o,"_x",{}); if DEF[class] then for k,v in DEF[class] do o._p[k]=v end end; return o end
 M.inst=inst
 local meth={}
 function meth.Destroy(o) o.Parent=nil; rawset(o,"_dead",true) for _,k in table.clone(o._k) do meth.Destroy(k) end end
@@ -31,6 +31,7 @@ function meth.Play(o) if o._c=="Sound" then M.sounds+=1 end end
 function meth.PivotTo(o,cf) local r=meth.FindFirstChild(o,"HumanoidRootPart"); r.CFrame=cf end
 local extra={}; M.extra=extra
 mt.__index=function(o,k)
+  if o._x[k]~=nil then return o._x[k] end -- this one object's own fakes
   if extra[o._c] and extra[o._c][k]~=nil then return extra[o._c][k] end
   if meth[k] then return meth[k] end
   if SIGNALS[k] then assert(isA(o._c,SIGNALS[k]) or o._c==SIGNALS[k],k.." not on "..o._c); o._s[k]=o._s[k] or signal(); return o._s[k] end
@@ -53,5 +54,13 @@ mt.__newindex=function(o,k,v)
   if not ok then error(string.format("%s.%s wants %s, got %s (%s)",o._c,k,want,t,tostring(v)),2) end
   if k=="Position" and isA(o._c,"BasePart") then o._p.CFrame=rbx.CFrame.new(v) return end
   o._p[k]=v end
+-- What Roblox would really deliver: a copy, and only of things that can be sent.
+local function wire(v,seen) local t=typeof(v)
+  if t=="table" then assert(not table.find(seen,v),"a table that contains itself can't be sent"); table.insert(seen,v); assert(getmetatable(v)==nil,"metatables are lost when sent")
+    local r,n,words={},0,0; for k,x in v do assert(type(k)=="string" or type(k)=="number","bad key"); if type(k)=="string" then words+=1 end n+=1; r[k]=wire(x,seen) end
+    assert(words==n or #v==n and words==0,"mixed or gappy tables can't be sent"); table.remove(seen); return r
+  elseif t=="buffer" then local r=buffer.create(buffer.len(v)); buffer.copy(r,0,v); return r end
+  assert(t=="string" or t=="number" or t=="boolean" or t=="nil" or t=="Vector3","can't send a "..t); return v end
+function M.pack(...) local r=table.pack(...); for i=1,r.n do r[i]=wire(r[i],{}) end return r end
 M.typeCheckedDatatype=function(c,p) return findProp(c,p) end
 return M

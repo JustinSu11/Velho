@@ -26,7 +26,14 @@ return {
 	},
 
 	-- One block per part being built, so two agents never edit the same lines.
-	NET = {}, -- co-op
+	NET = { -- co-op
+		SNAPS_HZ = 20, -- where everyone is, sent this many times a second
+		CELLS_HZ = 10, -- changed cells, sent this many times a second
+		INPUT_HZ = 30, -- where each player aims, sent this many times a second
+		LOAD_SECONDS = 5, -- the longest a room waits for a slow device
+		DOOR_SECONDS = 30, -- the longest one player at a door waits for the other
+		CLEAR_REVIVE = 0.35, -- health a downed player gets back once the room is cleared
+	},
 
 	TOWER = {}, -- floors, clock, checkpoints
 

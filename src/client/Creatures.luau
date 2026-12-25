@@ -1,4 +1,4 @@
--- Draws enemies as simple blocks, with stain labels over their heads.
+-- Draws enemies as simple blocks, and puts health and stains over enemies and teammates.
 local Creatures = {}
 local folder = Instance.new("Folder")
 folder.Name = "Creatures"
@@ -12,23 +12,11 @@ local function block(size: Vector3, color: Color3, material: Enum.Material): Par
 	return p
 end
 
-function Creatures.add(e)
-	local w, h = e.r * 2, e.h
-	local eye = if e.kind == "Spitter" then Color3.fromRGB(170, 255, 80) else Color3.fromRGB(255, 220, 90)
-	local v = {
-		parts = {
-			{ block(Vector3.new(w, h * 0.55, w * 0.7), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(0, h * 0.42, 0) },
-			{ block(Vector3.new(w * 0.75, h * 0.28, w * 0.75), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(0, h * 0.83, 0) },
-			{ block(Vector3.new(w * 0.3, h * 0.16, w * 0.4), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(-w * 0.3, h * 0.08, 0) },
-			{ block(Vector3.new(w * 0.3, h * 0.16, w * 0.4), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(w * 0.3, h * 0.08, 0) },
-			{ block(Vector3.new(w * 0.16, w * 0.16, 0.1), eye, Enum.Material.Neon), CFrame.new(-w * 0.17, h * 0.85, -w * 0.38) },
-			{ block(Vector3.new(w * 0.16, w * 0.16, 0.1), eye, Enum.Material.Neon), CFrame.new(w * 0.17, h * 0.85, -w * 0.38) },
-		},
-	} :: any
-	local head = v.parts[2][1]
+-- Health bar, stain word and flames.
+local function addTag(v, head: BasePart, torso: BasePart, above: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(120, 34)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, h * 0.28 + 0.8, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, above, 0)
 	gui.MaxDistance = 60
 	gui.Parent = head
 	local back = Instance.new("Frame")
@@ -49,8 +37,24 @@ function Creatures.add(e)
 	flame.LightEmission, flame.Rate, flame.Enabled = 0.8, 25, false
 	flame.Size, flame.Transparency = NumberSequence.new(1.2, 0.2), NumberSequence.new(0.2, 1)
 	flame.Lifetime, flame.Speed = NumberRange.new(0.3, 0.6), NumberRange.new(3, 6)
-	flame.Parent = v.parts[1][1]
-	v.back, v.bar, v.label, v.flame = back, bar, label, flame
+	flame.Parent = torso
+	v.gui, v.back, v.bar, v.label, v.flame = gui, back, bar, label, flame
+end
+
+function Creatures.add(e)
+	local w, h = e.r * 2, e.h
+	local eye = if e.kind == "Spitter" then Color3.fromRGB(170, 255, 80) else Color3.fromRGB(255, 220, 90)
+	local v = {
+		parts = {
+			{ block(Vector3.new(w, h * 0.55, w * 0.7), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(0, h * 0.42, 0) },
+			{ block(Vector3.new(w * 0.75, h * 0.28, w * 0.75), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(0, h * 0.83, 0) },
+			{ block(Vector3.new(w * 0.3, h * 0.16, w * 0.4), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(-w * 0.3, h * 0.08, 0) },
+			{ block(Vector3.new(w * 0.3, h * 0.16, w * 0.4), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(w * 0.3, h * 0.08, 0) },
+			{ block(Vector3.new(w * 0.16, w * 0.16, 0.1), eye, Enum.Material.Neon), CFrame.new(-w * 0.17, h * 0.85, -w * 0.38) },
+			{ block(Vector3.new(w * 0.16, w * 0.16, 0.1), eye, Enum.Material.Neon), CFrame.new(w * 0.17, h * 0.85, -w * 0.38) },
+		},
+	} :: any
+	addTag(v, v.parts[2][1], v.parts[1][1], h * 0.28 + 0.8)
 	return v
 end
 
@@ -61,6 +65,29 @@ function Creatures.stain(b): (string, Color3)
 	if b.oil > 0 then return "OILY", Color3.fromRGB(200, 165, 120) end
 	if b.wet > 0 then return "WET", Color3.fromRGB(120, 180, 255) end
 	return "", Color3.new(1, 1, 1)
+end
+
+local function updateTag(v, b)
+	v.back.Visible = b.hp < b.maxHp
+	v.bar.Size = UDim2.fromScale(math.clamp(b.hp / b.maxHp, 0, 1), 1)
+	local text, tint = Creatures.stain(b)
+	v.label.Text, v.label.TextColor3 = text, tint
+	v.flame.Enabled = b.burn > 0
+end
+
+-- Another player: their Roblox avatar, with the same tag enemies get.
+function Creatures.addMate(root: BasePart)
+	local v = { root = root } :: any
+	addTag(v, root, root, 4)
+	return v
+end
+function Creatures.updateMate(v, b)
+	updateTag(v, b)
+	if not b.up then v.label.Text, v.label.TextColor3 = "DOWN", Color3.fromRGB(255, 90, 90) end
+end
+function Creatures.removeMate(v)
+	v.gui:Destroy()
+	v.flame:Destroy()
 end
 
 function Creatures.update(v, e, now: number)
@@ -76,11 +103,7 @@ function Creatures.update(v, e, now: number)
 		p[1].CFrame = root * p[2] * CFrame.new(0, if i <= 2 or i >= 5 then bob else 0, 0)
 		if i <= 4 then p[1].Color = color end
 	end
-	v.back.Visible = e.hp < e.maxHp
-	v.bar.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
-	local text, tint = Creatures.stain(e)
-	v.label.Text, v.label.TextColor3 = text, tint
-	v.flame.Enabled = e.burn > 0
+	updateTag(v, e)
 end
 
 function Creatures.remove(v)
