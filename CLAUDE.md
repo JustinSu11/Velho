@@ -42,26 +42,33 @@ A copy from Dec 24, 2026 is in docs/design.md.
 - `cd tests; lune run client.luau 1280 720 10`: bot runs
 
 ## Branches
-- `main` always works and is the only branch that can be
-  published. Nobody pushes to it directly.
+- `dev` is the default branch, where all work comes
+  together. It should always pass CI.
+- `main` holds production-ready versions only. It gets
+  changes only from `dev`, and it's the only branch that
+  can be published.
 - Each change gets its own short-lived branch from the
-  newest `main`:
+  newest `dev`:
   - `feature/<name>`: something new, like feature/co-op
   - `fix/<name>`: a bug, like fix/menu-mouse
   - `chore/<name>`: docs, tools, cleanup
   - `claude/<name>`: made by Claude, named automatically
-- Open a pull request into `main`. It merges once CI
-  passes, squashed into one commit. Then the branch is
-  deleted.
-- If `main` moved and your branch conflicts, merge `main`
-  into your branch. Don't force-push shared branches.
-- Bugs in the live game use a `fix/` branch like any other.
-- .github/main-ruleset.json is a copy of the GitHub rule
-  that enforces this. Editing it doesn't change GitHub.
+- Change: open a pull request into `dev`. Once CI passes,
+  **squash and merge**, then delete the branch.
+- Release: when Justin says `dev` is ready, open a pull
+  request from `dev` into `main`. Once CI passes, use
+  **create a merge commit**. Squashing here would make the
+  next release conflict. Never delete `dev`.
+- Never push straight to `dev` or `main`. GitHub may not be
+  enforcing this, so check your branch before you push.
+- If your branch conflicts, merge `dev` into it. Don't
+  force-push shared branches.
+- .github/branch-ruleset.json is a GitHub rule that can
+  enforce this. It does nothing until it's imported.
 
 ## CI and publishing
 - .github/workflows/ci.yml runs `lune run check` on every
-  pull request and every push to main.
+  pull request and every push to `dev` or `main`.
 - To publish to Roblox: GitHub > Actions > CI > Run
   workflow, on main. This replaces the live place with
   what's in src/, including anything built only in Studio.

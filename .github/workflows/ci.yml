@@ -1,10 +1,10 @@
 name: CI
-# Checks run on every pull request and every push to main.
+# Checks run on every pull request and every push to dev or main.
 # To publish to Roblox: Actions > CI > Run workflow, on main.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
