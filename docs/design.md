@@ -193,7 +193,7 @@ The material simulation is cheap enough for Roblox. Drawing it on phones and syn
 
 Build 1 tests whether using the room as a weapon is fun. The solo prototype has five sealed rooms, ten cards, seven materials, three enemy types and two wands. The fifth room holds the boss. Death ends the prototype run.
 
-Each clear heals 15 health and grants one reward from the room. Card rewards offer a choice of three cards. Other rewards grant a wand slot or 50 health. Rebuild wands safely, then choose between two doors showing the next room type and reward. Liquids stay in the current room.
+Each clear heals 15 health and grants one reward from the room. Card rewards offer a choice of three cards. Other rewards grant a wand slot or 50 health. Rebuild wands safely, then choose between two doors showing the next room type and reward. Liquids stay in the current room. Fire and acid left in a cleared room still hurt, and can kill, on the way to the door.
 
 | Control | Key |
 | --- | --- |
