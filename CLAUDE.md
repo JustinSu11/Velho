@@ -35,8 +35,20 @@ A copy from Dec 24, 2026 is in docs/design.md.
 - `rokit install`: get the tools once
 - `rojo serve`: live-sync src/ into Studio
 - `lune run build.luau`: rebuild RoomNoita.rbxl
+- `lune run check`: every check CI runs (about 20 seconds)
 - `cd tests; lune run logic.luau`: rule checks
 - `cd tests; lune run client.luau 1280 720 10`: bot runs
+
+## CI and publishing
+- .github/workflows/ci.yml runs `lune run check` on every
+  pull request and every push to main.
+- RoomNoita.rbxl must match src/. After changing src/, run
+  `lune run build.luau` and commit the place file too.
+- To publish to Roblox: GitHub > Actions > CI > Run
+  workflow, on main. This replaces the live place with
+  what's in src/, including anything built only in Studio.
+- The API key lives in the GitHub environment `roblox`.
+  Never put it in a file or a chat. The repo is public.
 
 Rebuilding overwrites RoomNoita.rbxl, including anything
 built by hand in Studio.
