@@ -1,6 +1,7 @@
 local fs=require("@lune/fs"); local luau=require("@lune/luau"); local rbx=require("@lune/roblox"); local proc=require("@lune/process"); local serde=require("@lune/serde")
 local M=require("./mock"); local inst=M.inst; local V3=rbx.Vector3
 local VX,VY=tonumber(proc.args[1] or 1280),tonumber(proc.args[2] or 720); local RUNS=tonumber(proc.args[3] or 3); local TAG=proc.args[4]
+local SEED=tonumber(proc.args[5] or os.time()); math.randomseed(SEED); print("seed",SEED)
 -- services
 local svc={} local game_={GetService=function(_,n) if not svc[n] then svc[n]=inst(n) end return svc[n] end}
 local ws=game_:GetService("Workspace"); local cam=inst("Camera"); cam.ViewportSize=rbx.Vector2.new(VX,VY); cam.Parent=ws; M.extra.Workspace={CurrentCamera=cam}
@@ -37,7 +38,7 @@ local fns={}; ENV.require=function(m) if not cache[m] then cache[m]={fns[m]()} e
 -- capture live state through modules
 local Rooms=ENV.require(gf.Rooms); local En=ENV.require(gf.Enemies); local Wand=ENV.require(gf.Wand); local room; local ob=Rooms.build; Rooms.build=function(...) room=ob(...) return room end
 -- layout dump
-local function dump(tag) if not TAG then return end; local out={}
+local function dump(tag) if not TAG or TAG=="" then return end; local out={}
   local function rect(o,px,py,pw,ph,scale,clip) for _,c in o._k do if c:IsA("GuiObject") and c.Visible~=false then
       local u=c:FindFirstChildOfClass("UIScale"); local s=scale*(u and u.Scale or 1); local sz,po,an=c.Size,c.Position or rbx.UDim2.new(),c.AnchorPoint or rbx.Vector2.new()
       local w=(sz.X.Scale*pw+sz.X.Offset*scale)*(u and u.Scale or 1); local h=(sz.Y.Scale*ph+sz.Y.Offset*scale)*(u and u.Scale or 1)
@@ -103,3 +104,4 @@ while runs<RUNS and frames<60*60*25 do
 end
 local n=0 for _,d in ws:GetDescendants() do n+=1 end
 print(string.format("%dx%d frames=%d runs=%d wins=%d deaths=%d game-minutes=%.1f instances-now=%d created=%d worst-frame-script=%.1fms real=%.0fs",VX,VY,frames,runs,wins,#deaths,M.clock/60,n,M.created,drawT*1000,realClock()-tReal))
+assert(runs==RUNS,"the bot got stuck: finished "..runs.." of "..RUNS.." runs")

@@ -13,7 +13,8 @@ A copy from Dec 24, 2026 is in docs/design.md.
 
 ## Where things are
 - Local folder: D:\Roblox Games\Velho
-- RoomNoita.rbxl: the Studio place
+- RoomNoita.rbxl: the Studio place. Built from src/ on your
+  computer, not stored in git.
 - src/shared: rules (Sim, Wand, Rooms, Enemies, Status,
   Projectiles, Combat, Config)
 - src/client: game loop (init), Voxels, Hud, Fx, Creatures
@@ -34,9 +35,45 @@ A copy from Dec 24, 2026 is in docs/design.md.
 ## Commands (run in the project folder)
 - `rokit install`: get the tools once
 - `rojo serve`: live-sync src/ into Studio
-- `lune run build.luau`: rebuild RoomNoita.rbxl
+- `lune run build`: build RoomNoita.rbxl. Do this after
+  every pull or branch switch.
+- `lune run check`: every check CI runs (about 20 seconds)
 - `cd tests; lune run logic.luau`: rule checks
 - `cd tests; lune run client.luau 1280 720 10`: bot runs
+
+## Branches
+- `dev` is the default branch, where all work comes
+  together. It should always pass CI.
+- `main` holds production-ready versions only. It gets
+  changes only from `dev`, and it's the only branch that
+  can be published.
+- Each change gets its own short-lived branch from the
+  newest `dev`:
+  - `feature/<name>`: something new, like feature/co-op
+  - `fix/<name>`: a bug, like fix/menu-mouse
+  - `chore/<name>`: docs, tools, cleanup
+  - `claude/<name>`: made by Claude, named automatically
+- Change: open a pull request into `dev`. Once CI passes,
+  **squash and merge**, then delete the branch.
+- Release: when Justin says `dev` is ready, open a pull
+  request from `dev` into `main`. Once CI passes, use
+  **create a merge commit**. Squashing here would make the
+  next release conflict. Never delete `dev`.
+- Never push straight to `dev` or `main`. GitHub may not be
+  enforcing this, so check your branch before you push.
+- If your branch conflicts, merge `dev` into it. Don't
+  force-push shared branches.
+- .github/branch-ruleset.json is a GitHub rule that can
+  enforce this. It does nothing until it's imported.
+
+## CI and publishing
+- .github/workflows/ci.yml runs `lune run check` on every
+  pull request and every push to `dev` or `main`.
+- To publish to Roblox: GitHub > Actions > CI > Run
+  workflow, on main. This replaces the live place with
+  what's in src/, including anything built only in Studio.
+- The API key lives in the GitHub environment `roblox`.
+  Never put it in a file or a chat. The repo is public.
 
 Rebuilding overwrites RoomNoita.rbxl, including anything
 built by hand in Studio.

@@ -1,35 +1,78 @@
 # Velho: Dungeon Spells (design doc)
 
-Dec 22, 2026 · @Justin
+Original Build 1 design by @Justin, Dec 22, 2026 · Multiplayer tower revision, Dec 25, 2026
+
+**Design status** — The tower is the target game. [Build 1](#build-1-solo-prototype) is the existing solo combat prototype. Timing, tuning, theme names and example items below are proposals for playtesting.
 
 ## Pitch and pillars
 
-You are a wizard clearing a sealed dungeon one room at a time, and the room itself is your best weapon. Everything in it burns, floods, melts or spills, including you.
+Velho is a first-person Roblox multiplayer dungeon crawler. Wizards climb an endless tower together, turn the room into a weapon and build spells into both wands and armor. Every five floors, the group fights a boss and earns a permanent foothold higher up the tower.
 
-- **Target feeling:** discovery first (“I didn’t know that would happen”), then expression (“this wand is mine”).
-- **Pillar 1, one set of rules:** fire, oil, water and acid treat players and enemies the same.
-- **Pillar 2, order matters:** a wand is a row of cards, and moving one card changes the whole spell.
-- **Pillar 3, fair deaths:** you can always say what killed you, because stains and hazards are visible.
+- **Discovery.** Fire, oil, water and acid follow the same rules for players and enemies. A stranger can light the oil you spilled or wash it off you.
+- **Expression.** Card order changes what a wand casts. Armor lets you decide how your wizard reacts when something happens to them.
+- **Cooperation.** Join other climbers without organizing a party. Setting up a reaction, rescuing a teammate and landing the final hit all help the group earn rewards.
+- **Recoverable risk.** Visible hazards and attack warnings explain deaths. A failed climb costs progress since the last checkpoint. Gear and earned loot stay yours.
 
-The room-by-room format replaces Noita’s one continuous world. It gives each fight a clear start, and Roblox only has to simulate one room.
+## The infinite tower
 
-## Core loop and run structure
+**Shared Sanctuary → four combat floors → boss floor → permanent checkpoint → rest or keep climbing.**
 
-A run is five rooms, and the fifth is a boss. Dying ends the run.
+A five-floor expedition should take roughly **5–8 minutes** of active play. There is no final floor. The boss on each multiple of five guards the entrance to safety. Reaching the boss room alone does not save progress.
 
-*Diagram: Every room ends with a reward and a choice of door (core loop · 6 steps)*
+| Step | What players do | Target time |
+| --- | --- | --- |
+| Floor 1 | Spot a hazard and set up a reaction | 30–45 sec |
+| Floor 2 | Counter an elite with one clearly signaled ability | 45–60 sec |
+| Floor 3 | Combine spells to solve a different layout | 45–60 sec |
+| Floor 4 | Handle overlapping threats and protect allies | 60–90 sec |
+| Floor 5 | Defeat a boss with a shared mechanic | 90–150 sec |
 
-Enter · doors seal\
-Read the room · barrels, tanks, cover\
-Fight · wand + materials\
-Reward · card, slot or health\
-Rebuild wands · only when it is safe\
-Pick 1 of 2 doors · room type + reward\
-rooms 1 to 4 loop; room 5 is the boss
+Repeat this cadence on floors 6–10, 11–15 and onward. After a clear, grant personal loot, pause the clock and let players adjust builds safely. Use a short ready check before starting the next floor. The group stays together through transitions.
 
-- **Doors are the main choice.** Each door shows its room type and its reward, so you pick which danger to take on.
-- **Clearing a room** heals 15 health and gives one reward: pick 1 of 3 cards, a wand slot, or 50 health.
-- **Later:** break a wall or open a door and liquid floods into the next room. The first build seals every room.
+### One Sanctuary for every checkpoint
+
+Floor 0 and every unlocked multiple of five lead to the **same social hub**. A new player, a floor 35 climber and a floor 250 veteran can meet, inspect builds, test spells, trade and form a group. The portal remembers each player's own highest checkpoint. Their Continue buttons lead to floors 1, 36 and 251 respectively.
+
+- Match public groups by starting checkpoint. Keep the original 1–4 player target for the first multiplayer test. Let friends enter together or fill open places with strangers.
+- A veteran can replay a friend's unlocked expedition with scaled power. Clearing 36–40 advances the friend from 35 to 40. The veteran keeps checkpoint 250. Joining a veteran never skips locked floors.
+- After a boss clear, save each eligible player's checkpoint before offering **Return to Sanctuary** or **Keep climbing**. Continuing carries temporary charge and blessings forward. Returning banks progress and ends the streak. Players who leave can be replaced at the checkpoint.
+
+### Phoenix and Mana Fracture
+
+At zero health, enter **Phoenix State** for 10 seconds. An active ally can spend 3 seconds reviving you at 35% health with a small loss of Arcane Charge. The floor clock keeps running. A revive lets you finish the same floor with the group.
+
+**Mana Fracture** happens when the rescue window expires or nobody remains standing. Return to the Sanctuary, lose temporary blessings and reset Arcane Charge. Keep equipment, socketed cards, wand layouts, currency, mastery, earned loot and permanent checkpoints. Charge builds through encounters and temporarily improves casting. Its exact bonuses need testing.
+
+**Example** — Die on floor 49 or lose the floor 50 boss fight and restart on 46 from checkpoint 45. Defeat that boss, then die on 51, and restart on 51. A fully defeated player cannot rejoin past the missed floors or receive later checkpoint credit. Surviving allies can continue.
+
+## Floor times and group rewards
+
+Use World of Warcraft's Mythic dungeons and raids as inspiration for repeatable challenges, coordinated boss mechanics and better rewards for efficient clears. Velho's clock **counts up from 0:00 on each floor**. There is no deadline, timeout or failed speed check.
+
+- Start the shared clock when the group gains control in the active floor. Stop it when the last required objective resolves. Exclude loading, loot selection, wand editing and ready checks.
+- Every clear pays the full base reward and advances the expedition. Faster clears add a shared bonus tier to each eligible player's personal payout. Count support, revives and environmental assists alongside damage.
+- Calibrate times by layout, difficulty, modifiers and party size. Show elapsed time during play. Show the earned bonus and comparable personal best after the clear.
+- **Example tuning for one layout** — Clear in 45 seconds or less for two extra crafting materials, through 65 seconds for one extra, and above 65 seconds for the base chest. A slower group can still find the rarest gear. No extra time penalty for dying.
+- **Boss example** — The Brute targets one wizard with a charge. A second wizard breaks a hanging oil tank in its path. A third ignites the spill while the target escapes. A small group can perform the steps in sequence. Scale simultaneous tasks to party size.
+
+## Eight themes, multiple floor designs
+
+Start with **eight reusable themes and two handcrafted layouts per theme**. Choose a theme and compatible layout independently for each floor. A checkpoint controls progression only. It never locks the next five floors to one biome.
+
+| Proposed theme | Layout A | Layout B |
+| --- | --- | --- |
+| Overgrown Ruins | Root bridges | Sunken courtyard |
+| Forgotten Catacombs | Pillared crypt | Split burial chambers |
+| Crystal Caverns | Glass galleries | Stepped quarry |
+| Volcanic Foundry | Furnace lanes | Oil reservoir |
+| Sunken Kingdom | Flooded plaza | Elevated cistern |
+| Corrupted Forest | Timber towers | Acid marsh |
+| Floating Citadel | Broken causeway | Hover terraces |
+| Alchemist's Laboratory | Suspended tanks | Mixing vats |
+
+Shuffle compatible cover, tanks, enemies and hazards within each layout. Avoid immediate layout repeats. Use boss-compatible variants on every fifth floor and keep safe spawn areas and readable escape routes. The existing Timber Hall, Cistern, Oil Cellar, Acid Works and Brute's Den supply encounter pieces for this pool.
+
+**Difficulty starts early.** Introduce one elite on floor 2, such as a Spitter that marks the ground before launching a second acid volley. Reuse its warning on floor 4 alongside a Grunt. Later expeditions combine elite abilities, terrain, modifiers and boss phases. Limit overlapping hazards so a safe response remains possible. Track clear times as gear improves to catch fights that turn into long health grinds.
 
 ## Materials and reactions
 
@@ -69,10 +112,10 @@ A wand is a row of slots read left to right, and each click casts the next spell
 **Example:** Trigger, Spark Bolt, Blast makes a fast bolt that explodes where it lands.
 
 - You carry two wands: a 4-slot main wand and a 2-slot spare that starts with Water Orb.
-- You can only rebuild wands in a cleared room, so building never competes with fighting.
+- You can rebuild wands in a cleared room or the Sanctuary, so building never competes with fighting.
 - The edit screen says what the wand will do in plain words. Magicraft’s team also [hid most spell stats](https://gamegene.app/en/library/records/claims/1a361150-5643-42cc-9f88-ba95ba60765a?utm_source=mcp) so they wouldn’t scare off new players.
 
-## Rooms, enemies and the player
+## Build 1 rooms, enemies and player stats
 
 Rooms are hand-made pieces dropped into a shuffled 3 × 3 layout, so each one plays differently but always makes sense.
 
@@ -94,14 +137,43 @@ Rooms are hand-made pieces dropped into a shuffled 3 × 3 layout, so each one pl
 - **Every attack has a warning flash** of at least 0.35 seconds.
 - **Stains are shown** as a word above enemies, and on your own hand and HUD. Noita found that [marking liquid stains](https://gamegene.app/en/library/records/claims/337abb7a-fe26-4e56-bf42-41b7133ec8c1?utm_source=mcp) helped players understand the physics.
 
-## Co-op, progression and money
+## Gear and reactive armor
 
-The full game is co-op for 1 to 4 players; the first build is solo so it can test the fun sooner.
+Wands handle deliberate casts. Armor casts a player-built spell when its equipped **event card** activates. Item level and rarity jointly determine both the stat budget and the number of spell slots. Show both values, the rolled stats and the full slot row before equipping or trading.
 
-- **Co-op:** A Roblox Developer Relations post says, without giving a source, that playing with friends [can raise retention by 70%](https://medium.com/@RobloxDevRel/from-the-devs-how-social-loops-keep-players-playing-6b24b299c124). Spells splash teammates but don’t hit them directly, and friends can wash your oil off.
-- **Between runs:** unlock more cards and room types, never raw damage or health. That keeps the challenge while adding options.
-- **Strong combos are allowed.** Noita could keep a drill that broke combat because [a random, permadeath run stops you relying on it](https://gamegene.app/en/library/records/claims/42b1b9cb-f2c5-4efb-af89-b8f80d8769d7?utm_source=mcp).
-- **Money:** sell robes, wand skins and spell colors. Don’t sell cards, revives or random draws.
+**Proposed starting table** — Each cell shows total slots on one armor piece, including the event card. Use a two-slot minimum so even starter armor can cast a basic reaction.
+
+| Item level | Common | Uncommon | Rare | Epic | Legendary |
+| --- | --- | --- | --- | --- | --- |
+| 1–9 | 2 | 2 | 3 | 3 | 4 |
+| 10–24 | 2 | 3 | 3 | 4 | 5 |
+| 25+ | 3 | 3 | 4 | 5 | 6 |
+
+Higher item levels raise base stats such as armor, health or mana regeneration. Higher rarities at the same level increase the stat budget and can open another slot. Test a six-slot cap per piece while item levels continue to scale. A low-level Rare may preserve a useful combo that a higher-level Common cannot fit.
+
+### How armor casts
+
+Put an event card first, then read the remaining cards left to right using the wand rules. The existing wand helper **Trigger** still means “cast on impact.” An armor event card decides **when the whole sequence starts**. Preview the event, effect, target, mana cost and cooldown in plain language.
+
+| Example armor row | Result |
+| --- | --- |
+| On Damage Taken → Water Orb | Splash yourself after a hit to wash off oil or put out fire |
+| On Damage Taken → Power → Blast | A stronger explosion centered on you breaks nearby cover and risks collateral damage |
+| On Ally Revived → Water Orb | Wash the ally you just revived |
+| On Enemy Defeated → Trigger → Spark Bolt → Blast | Fire toward the nearest living enemy and explode on impact |
+
+**First test rules** — Resolve the hit first. A lethal hit enters Phoenix State. Give each armor piece a visible cooldown and charge the normal spell mana cost once per activation. Skip the cast if mana or a valid target is missing. Exclude self-inflicted hits and repeated damage ticks from On Damage Taken. Armor casts cannot activate another armor event. Start with one wearable piece and test multiple pieces after checking for runaway reactions and mana starvation.
+
+## Player-driven economy
+
+**Climb → find gear and materials → equip, sell or salvage → buy the missing piece → try a new build.**
+
+- **Supply.** Give each participant personal drops. Regular floors supply currency and salvageable equipment. Elites can drop armor event cards. Boss chests offer gear and rarer crafting materials. Faster clears add materials to the economy.
+- **Trade.** Proposed first market is a Sanctuary board where players set prices in earned gold for gear, event cards and materials. Show comparable recent sales, item level, rarity, stats and slots. Return socketed cards to the owner before listing gear.
+- **Demand.** Let players salvage unwanted gear and spend materials plus gold to reroll one stat. Keep slot count tied to level and rarity. Test a small fee on completed sales to remove excess gold from circulation.
+- **Progression.** Trading can complete a build. Only clearing the required floors earns checkpoints. Decide equip requirements before enabling high-level sales to new climbers.
+- **Reliability.** Save inventory, currency and checkpoint ownership before opening the market. Reserve listed items and settle each sale once, including after a disconnect. Test duplicate purchases, cancellations and reconnects.
+- **Monetization.** Keep paid purchases cosmetic, such as robes, wand skins and spell colors. Keep gear, gold, cards, revives and speed rewards in gameplay.
 
 ## Tech plan
 
@@ -117,9 +189,11 @@ The material simulation is cheap enough for Roblox. Drawing it on phones and syn
 - **If drawing is too slow:** first drop to fewer chunk redraws per frame, then switch liquids to EditableMesh. Its batching calls are [up to about 8 times faster](https://devforum.roblox.com/t/full-release-editablemesh-batching-apis-parallel-queries/4779401) than single edits.
 - **Cell size stays at 1 stud.** Half-stud cells took 13.4 ms at worst in an earlier 64 × 24 × 64 test, most of a 60 fps frame.
 
-## First build
+## Build 1 (solo prototype)
 
-Build 1 is a solo, block-art version of the full loop: 5 rooms, 10 cards, 7 materials, 3 enemy types, 2 wands. It exists to answer one question: is using the room as a weapon fun?
+Build 1 tests whether using the room as a weapon is fun. The solo prototype has five sealed rooms, ten cards, seven materials, three enemy types and two wands. The fifth room holds the boss. Death ends the prototype run.
+
+Each clear heals 15 health and grants one reward from the room. Card rewards offer a choice of three cards. Other rewards grant a wand slot or 50 health. Rebuild wands safely, then choose between two doors showing the next room type and reward. Liquids stay in the current room.
 
 | Control | Key |
 | --- | --- |
@@ -143,23 +217,21 @@ Build 1 is a solo, block-art version of the full loop: 5 rooms, 10 cards, 7 mate
 
 If the first and third marks both fail after one round of tuning, stop or change the idea.
 
-## Roadmap and open decisions
+## Multiplayer milestones and open decisions
 
-Each stage starts only when the one before it passes.
-
-1. **Build 1, is it fun?** Passes the playtest marks above.
-2. **Phone test.** Holds 30 fps in the stress test on a real phone.
-3. **2-player co-op.** Both players see the same fire and water, with no visible lag.
-4. **Art and sound pass.** Real references first, then one finished room.
-5. **Content.** At least 10 room types and 25 cards before launch. Runehaven, the closest PC game, is [criticized most for bugs and thin content](https://vaporlens.app/app/2676030/runehaven).
+1. **Combat and device tests.** Run the Build 1 playtest and measure phone performance.
+2. **Two-player expedition.** Test five floors, an early elite, shared material reactions, Phoenix revives, Mana Fracture and a boss checkpoint. Verify both clients see the same hazards.
+3. **Persistent Sanctuary.** Save progress, reconnect and group players from different checkpoints. Verify a veteran can help a friend without losing progress or granting a skip.
+4. **Gear and timing.** Test one reactive armor piece, personal drops and the count-up clock. Compare quick and slow clears of the same layout. Both must advance, and only the bonus should differ. Watch whether players abandon revives to chase speed.
+5. **Economy and content.** Test market transactions with saved inventories. Track gold earned versus spent, actual sale prices and unsold gear. Expand to eight themes with two layouts each and tune difficulty against real clear times.
 
 **Open decisions**
 
-- [x] Name: Velho: Dungeon Spells
-- [ ] Theme
-- [ ] Art style: chunky blocks or something more detailed?
-- [ ] Does dying lose the whole run, or only part of it?
-- [ ] What unlocks between runs besides cards and rooms?
+- [ ] Final art style, theme names and boss variants.
+- [ ] Party size beyond the first co-op test and matchmaking for sparsely populated high floors.
+- [ ] How much Arcane Charge a revive costs and which bonuses carry between expeditions.
+- [ ] Armor piece count, rarity bands, slot caps, equip requirements and cooldowns.
+- [ ] Tradable items, crafting costs, market fees and speed bonus thresholds.
 
 ## Sources
 
