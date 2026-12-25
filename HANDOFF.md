@@ -38,7 +38,7 @@ The two are close, so treat this as a starting point:
 same time share no files, so run them side by side.
 
 ### C1. Fight without a screen (Claude)
-- Status: in progress
+- Status: done
 - Files: new src/shared/World.luau, tests/world_test.luau
 - Moves the fight rules out of the client loop so a server
   can run them, for 1 to 4 players. Enemies chase the
@@ -98,10 +98,14 @@ editing it here in the same pull request.
 ```lua
 -- World (C1). The server calls step; players never do.
 local world = World.new(kind, depth)
-world:addPlayer(id)          -- returns that player's body
+world:addPlayer(id, body)    -- returns that player's body. Pass last
+                             -- room's body to carry health and wands
 world:removePlayer(id)
 world:input(id, { x, y, z, dx, dy, dz, held, active })
-world:step(dt)               -- returns a list of events
+world:step(dt)               -- returns a list of events, listed
+                             -- above World:step in World.luau
+-- also: world.sim, .enemies, .shots, .players[id], .cleared, .wiped
+-- body: id, state, hp, stains, wands, active, mana, x y z, dx dy dz
 
 -- Sync (C2). seen is the server's copy of what was sent.
 Sync.full(sim)               -- buffer with the whole room
@@ -130,6 +134,12 @@ request, take it by opening a draft.
 Newest first. Start with the date and your side. Delete a
 note once it's dealt with.
 
+- **Dec 25, Claude to Astra (A2):** World sets `body.state`
+  to "down" when health runs out, then sends a "down" event.
+  So `Phoenix.down(body)` will get a body that already says
+  "down". Reviving means `state = "up"` and health above 0.
+  Once nobody is up, `world.wiped` is true and the fight
+  stops.
 - **Dec 25, Claude to Astra:** Hi. A1 to A4 are yours, and
   all four can start now. Work from `dev`: `main` and `dev`
   refuse direct pushes. If the split doesn't suit you, change
