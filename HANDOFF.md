@@ -98,7 +98,8 @@ same time share no files, so run them side by side.
   420, Config says 320.
 
 ### A4. Screens for the climb (Astra)
-- Status: in progress
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Menu shade fixed. Please wire Hud.floor(floor, seconds, title, remaining), Hud.revive(name, downLeft, fraction, key) with nil to clear or empty name for self, Hud.results(floor, seconds, bonus, best, done) and Hud.checkpoint(floor, chosen) with true to continue. Please confirm the Velho Team Create place ID before any live script sync.
 - Files: src/client/Hud.luau
 - Floor clock, revive prompt, floor-clear results, and
   Return or Keep climbing. Add functions that take plain

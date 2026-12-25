@@ -74,15 +74,21 @@ function Hud.start(playerGui: Instance)
 	ui.wand = group("Wand", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -14), UDim2.fromOffset(600, 96))
 	ui.hintBox = group("Hint", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -140), UDim2.fromOffset(620, 50))
 	ui.hint = text(ui.hintBox, "", 18, { Size = UDim2.fromScale(1, 1), TextStrokeTransparency = 0.4 })
+	ui.rescue = make("Frame", ui.hintBox, { Name = "Phoenix", Position = UDim2.fromOffset(50, 0), Size = UDim2.fromOffset(520, 50), BackgroundColor3 = INK, Visible = false })
+	round(ui.rescue, 8)
+	ui.prompt = text(ui.rescue, "", 18, { Size = UDim2.new(1, -16, 0, 36), Position = UDim2.fromOffset(8, 0) })
+	local track = make("Frame", ui.rescue, { BackgroundColor3 = PANEL, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 6) })
+	ui.progress = make("Frame", track, { Name = "Progress", BackgroundColor3 = GOLD, Size = UDim2.fromScale(0, 1) })
 	ui.perfBox = group("Perf", Vector2.new(1, 0), UDim2.new(1, -12, 0, 12), UDim2.fromOffset(250, 90))
 	ui.perf = text(ui.perfBox, "", 14, { Size = UDim2.fromScale(1, 1), Font = Enum.Font.Code, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, TextStrokeTransparency = 0.5 })
 	ui.cross = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = TEXT })
 	round(ui.cross, 3)
 	ui.hurt = make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(200, 20, 30), BackgroundTransparency = 1, ZIndex = 0 })
-	ui.shade = make("TextButton", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Text = "", AutoButtonColor = false, Modal = true, Visible = false, ZIndex = 5 })
+	local cover, offset = UDim2.new(1, 0, 1, 80), UDim2.fromOffset(0, -60)
+	ui.shade = make("TextButton", gui, { Size = cover, Position = offset, BackgroundColor3 = INK, BackgroundTransparency = 0.35, Text = "", AutoButtonColor = false, Modal = true, Visible = false, ZIndex = 5 })
 	ui.panel = group("Panel", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(880, 456))
 	ui.panel.ZIndex = 6
-	ui.black = make("Frame", gui, { Size = UDim2.new(1, 0, 1, 80), Position = UDim2.fromOffset(0, -60), BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, ZIndex = 20 })
+	ui.black = make("Frame", gui, { Size = cover, Position = offset, BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, ZIndex = 20 })
 
 	local function rescale()
 		local v = (workspace.CurrentCamera :: Camera).ViewportSize
@@ -105,6 +111,27 @@ end
 function Hud.room(title: string, sub: string) ui.room.Text, ui.left.Text = title, sub end
 function Hud.hint(s: string) ui.hint.Text = s end
 function Hud.perf(s: string) ui.perf.Text = s end
+
+local function clock(seconds: number)
+	local whole = math.floor(math.max(0, seconds))
+	return ("%d:%02d"):format(whole // 60, whole % 60)
+end
+
+-- The server supplies elapsed play time, so loading and menus never add time.
+function Hud.floor(floor: number, seconds: number, title: string, remaining: number)
+	local left = if remaining == 0 then "Cleared" elseif remaining == 1 then "1 enemy left" else remaining .. " enemies left"
+	Hud.room(("Floor %d  ·  %s"):format(floor, clock(seconds)), title .. "  ·  " .. left)
+end
+
+-- Empty name for a downed local player, nil to restore the usual hint.
+-- The rescue window and revive progress (0 to 1) are independent.
+function Hud.revive(name: string?, downLeft: number?, fraction: number?, key: string?)
+	ui.rescue.Visible, ui.hint.Visible = name ~= nil, name == nil
+	if name == nil then return end
+	local action = if name == "" then "You're down. An ally can revive you" else "Hold " .. (key or "E") .. " to revive " .. name
+	ui.prompt.Text = ("%s  ·  %ds left"):format(action, math.ceil(math.max(0, downLeft or 0)))
+	ui.progress.Size = UDim2.fromScale(math.clamp(fraction or 0, 0, 1), 1)
+end
 
 function Hud.hurt()
 	ui.hurt.BackgroundTransparency = 0.7
@@ -149,6 +176,7 @@ local function playHud(on: boolean)
 end
 
 local function open(title: string, sub: string)
+	Hud.revive(nil)
 	local scale = ui.panel:FindFirstChildOfClass("UIScale")
 	for _, c in ui.panel:GetChildren() do if c ~= scale then c:Destroy() end end
 	playHud(false)
@@ -218,6 +246,33 @@ end
 function Hud.message(title: string, sub: string, label: string, fn: () -> ())
 	open(title, sub)
 	button(label, 200, fn)
+end
+
+function Hud.results(floor: number, seconds: number, bonus: number, best: number?, done: () -> ())
+	open(("Floor %d cleared"):format(floor), "You keep these rewards even if you fall on the next floor.")
+	local times = "Clear time  " .. clock(seconds)
+	if best then times ..= "     ·     Personal best  " .. clock(best) end
+	text(ui.panel, times, 24, { Position = UDim2.fromOffset(0, 124), Size = UDim2.new(1, 0, 0, 36) })
+	local reward = if bonus > 0 then "+" .. bonus .. (if bonus == 1 then " bonus material" else " bonus materials") else "Base reward secured"
+	text(ui.panel, reward, 22, { Position = UDim2.fromOffset(0, 174), Size = UDim2.new(1, 0, 0, 32), TextColor3 = GOLD })
+	button("Continue", 280, done)
+end
+
+-- Show only after the server confirms this player's checkpoint. The two
+-- buttons share a guard while waiting for the server to change screens.
+function Hud.checkpoint(floor: number, chosen: (boolean) -> ())
+	open(("Checkpoint %d secured"):format(floor), "You can start at floor " .. (floor + 1) .. " even if you return now.")
+	local sent = false
+	local function choose(climb: boolean)
+		if sent then return end
+		sent = true
+		chosen(climb)
+	end
+	button("Keep climbing", 120, function() choose(true) end)
+	text(ui.panel, "Carry your charge and blessings into the next expedition.", 17, { Position = UDim2.fromOffset(0, 170), Size = UDim2.new(1, 0, 0, 30) })
+	local back = button("Return to Sanctuary", 246, function() choose(false) end)
+	back.BackgroundColor3, back.TextColor3 = PANEL, TEXT
+	text(ui.panel, "End your streak and regroup in the Sanctuary.", 17, { Position = UDim2.fromOffset(0, 296), Size = UDim2.new(1, 0, 0, 30) })
 end
 
 return Hud
