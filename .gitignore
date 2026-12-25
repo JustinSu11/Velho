@@ -1,0 +1,3 @@
+build/
+# Built from src/ by `lune run build`. Committing it would make every two branches conflict.
+RoomNoita.rbxl

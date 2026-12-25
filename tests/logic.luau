@@ -38,3 +38,4 @@ for _,kind in {"Timber","Cistern","Cellar","Works","Arena"} do for i=1,60 do loc
   if not t or before~=after then leaks+=1 end end end
 print("300 rooms: no floor path",reachFail,"bad spawns",spawnFail,"leaks/never settle",leaks); ok(spawnFail==0,"spawns"); ok(leaks==0,"no leaks"); ok(reachFail==0,"reachable on foot")
 print("pass",pass,"fail",fail)
+if fail>0 then error(fail.." rule checks failed",0) end

@@ -1,6 +1,7 @@
 local fs=require("@lune/fs"); local luau=require("@lune/luau"); local rbx=require("@lune/roblox"); local proc=require("@lune/process"); local serde=require("@lune/serde")
 local M=require("./mock"); local inst=M.inst; local V3=rbx.Vector3
 local VX,VY=tonumber(proc.args[1] or 1280),tonumber(proc.args[2] or 720); local RUNS=tonumber(proc.args[3] or 3); local TAG=proc.args[4]
+local SEED=tonumber(proc.args[5] or os.time()); math.randomseed(SEED); print("seed",SEED)
 -- services
 local svc={} local game_={GetService=function(_,n) if not svc[n] then svc[n]=inst(n) end return svc[n] end}
 local ws=game_:GetService("Workspace"); local cam=inst("Camera"); cam.ViewportSize=rbx.Vector2.new(VX,VY); cam.Parent=ws; M.extra.Workspace={CurrentCamera=cam}
@@ -37,7 +38,7 @@ local fns={}; ENV.require=function(m) if not cache[m] then cache[m]={fns[m]()} e
 -- capture live state through modules
 local Rooms=ENV.require(gf.Rooms); local En=ENV.require(gf.Enemies); local Wand=ENV.require(gf.Wand); local room; local ob=Rooms.build; Rooms.build=function(...) room=ob(...) return room end
 -- layout dump
-local function dump(tag) if not TAG then return end; local out={}
+local function dump(tag) if not TAG or TAG=="" then return end; local out={}
   local function rect(o,px,py,pw,ph,scale,clip) for _,c in o._k do if c:IsA("GuiObject") and c.Visible~=false then
       local u=c:FindFirstChildOfClass("UIScale"); local s=scale*(u and u.Scale or 1); local sz,po,an=c.Size,c.Position or rbx.UDim2.new(),c.AnchorPoint or rbx.Vector2.new()
       local w=(sz.X.Scale*pw+sz.X.Offset*scale)*(u and u.Scale or 1); local h=(sz.Y.Scale*ph+sz.Y.Offset*scale)*(u and u.Scale or 1)
@@ -62,7 +63,7 @@ while runs<RUNS and frames<60*60*25 do
   local w=M.waiting; M.waiting={}; for _,co in w do local ok,e=coroutine.resume(co); if not ok then error(debug.traceback(co,tostring(e)),0) end if coroutine.status(co)~="dead" then table.insert(M.waiting,co) end end
   for i=#delays,1,-1 do if delays[i][1]<=M.clock then local f=delays[i][2]; table.remove(delays,i); spawn(f) end end
   local bs,title=buttons()
-  if room~=lastRoom then lastRoom=room; roomStart=M.clock end
+  if room~=lastRoom then lastRoom=room; roomStart=M.clock; assert(cam.CFrame.LookVector.Z>.99,"camera should face into a new room") end
   if #bs>0 then once(title:gsub("%W","")) 
     if frames%20==0 then
       if title=="Pick a spell" then press(bs[math.random(#bs)])
@@ -94,7 +95,13 @@ while runs<RUNS and frames<60*60*25 do
     if frames==400 then key("Perf"); key("Stress"); stressed=true end
     if frames==470 then once("perf") end
   end
+  -- Roblox's camera script locks the mouse every frame, unless the camera is Scriptable. Menus must switch it off.
+  local uis=svc.UserInputService; uis.MouseBehavior=rbx.Enum.MouseBehavior.LockCenter
   local t0=realClock(); hb:Fire(dt); for _,f in render do f(dt) end; drawT=math.max(drawT,realClock()-t0)
+  local open=#buttons()>0; local free=uis.MouseBehavior==rbx.Enum.MouseBehavior.Default
+  assert(open==(cam.CameraType==rbx.Enum.CameraType.Scriptable),"only menus should switch the camera script off")
+  assert(open==free,open and "mouse is locked while a menu is open" or "mouse is free during play")
 end
 local n=0 for _,d in ws:GetDescendants() do n+=1 end
 print(string.format("%dx%d frames=%d runs=%d wins=%d deaths=%d game-minutes=%.1f instances-now=%d created=%d worst-frame-script=%.1fms real=%.0fs",VX,VY,frames,runs,wins,#deaths,M.clock/60,n,M.created,drawT*1000,realClock()-tReal))
+assert(runs==RUNS,"the bot got stuck: finished "..runs.." of "..RUNS.." runs")
