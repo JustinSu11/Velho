@@ -76,7 +76,8 @@ same time share no files, so run them side by side.
 - Files: the C1 and C3 files
 
 ### A1. Tower rules (Astra)
-- Status: in progress
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Please call climb:next() at startup and after clear, step(dt) during active play and clear(world.players) once per clear. Use Tower.castDelay(base, body.charge) between casts. Carry personal charge and checkpoint across rooms.
 - Files: new src/shared/Tower.luau, tests/tower_test.luau,
   the TOWER block in Config
 - Five-floor climb, boss on every fifth floor, count-up

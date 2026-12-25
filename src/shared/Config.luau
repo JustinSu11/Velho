@@ -35,7 +35,14 @@ return {
 		CLEAR_REVIVE = 0.35, -- health a downed player gets back once the room is cleared
 	},
 
-	TOWER = {}, -- floors, clock, checkpoints
+	TOWER = {
+		ELITE_FLOORS = { [2] = true, [4] = true },
+		-- Active seconds for +2 and +1 materials, by floor within each climb.
+		BONUS_SECONDS = { { 45, 65 }, { 45, 60 }, { 45, 60 }, { 60, 90 }, { 90, 150 } },
+		CHARGE_PER_CLEAR = 20,
+		MAX_CHARGE = 100,
+		MAX_CAST_SPEED_BONUS = 0.25,
+	},
 
 	PHOENIX = {}, -- going down and being revived
 }
