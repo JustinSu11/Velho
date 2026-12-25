@@ -98,7 +98,7 @@ same time share no files, so run them side by side.
   420, Config says 320.
 
 ### A4. Screens for the climb (Astra)
-- Status: ready
+- Status: in progress
 - Files: src/client/Hud.luau
 - Floor clock, revive prompt, floor-clear results, and
   Return or Keep climbing. Add functions that take plain
