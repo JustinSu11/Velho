@@ -83,7 +83,7 @@ same time share no files, so run them side by side.
   clock, bonus tiers, checkpoints, Arcane Charge.
 
 ### A2. Phoenix and Mana Fracture (Astra)
-- Status: ready
+- Status: in progress
 - Files: new src/shared/Phoenix.luau,
   tests/phoenix_test.luau, the PHOENIX block in Config
 - 10 seconds down, 3-second revive at 35% health, and what
