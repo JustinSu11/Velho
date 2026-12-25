@@ -52,10 +52,12 @@ same time share no files, so run them side by side.
   per second.
 
 ### C3. Two players in one room (Claude)
-- Status: waiting for C1 and C2
+- Status: in progress
 - Files: src/server, src/client/init.client.luau,
   src/client/Voxels.luau, src/client/Creatures.luau,
-  src/client/Fx.luau, tests/client.luau, tests/mock.luau
+  src/client/Fx.luau, tests/client.luau, tests/mock.luau,
+  the NET block in Config, new src/shared/Snap.luau and
+  tests/snap_test.luau
 
 ### C4. Join the tower to co-op (Claude)
 - Status: waiting for C3, A1, A2 and A3
