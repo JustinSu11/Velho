@@ -81,6 +81,8 @@ open RoomNoita.rbxl in Studio and press F5. Or download
 - src/server: runs the fight for up to 4 players. The
   messages it sends are listed at the top of its script.
 - tests: logic checks and a bot that plays the game
+- maps/floor1: the first tower floor as its own place, not in
+  the game yet. Its README says how to build it.
 - RoomNoita.rbxl: the Studio place. Built from src/ on your
   computer, not stored in git.
 - Justin's local folder: D:\Roblox Games\Velho
