@@ -76,7 +76,7 @@ same time share no files, so run them side by side.
 - Files: the C1 and C3 files
 
 ### A1. Tower rules (Astra)
-- Status: ready
+- Status: in progress
 - Files: new src/shared/Tower.luau, tests/tower_test.luau,
   the TOWER block in Config
 - Five-floor climb, boss on every fifth floor, count-up
