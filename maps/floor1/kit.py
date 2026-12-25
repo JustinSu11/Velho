@@ -41,13 +41,14 @@ def arch(x, z, w, h, deep, mat, trim, y=0, n=7, top=None, fill=True):
     r = w / 2; spring = z + h - r; t = max(1.6, w * .11)
     for i in range(n):
         a = math.pi * (i + .5) / n; rr = r + t / 2
-        B(2 * (r + t) * math.sin(math.pi / n / 2) * 1.12, deep + 1.2, t, trim,
+        B(2 * (r + t) * math.sin(math.pi / n / 2) * 1.08, deep + 1.2 + i % 2 * .12, t, trim,
           (x + math.cos(a) * r, y, spring + math.sin(a) * r),
           (0, 90 - math.degrees(a), 0))
     if fill:
         top = top or z + h + t
         for s in (-1, 1):       # stepped fill behind the ring
             for lo, hi_, inner in (((0, .4, 1), (.4, .7, .917), (.7, .88, .714), (.88, 1, .475)) if n > 5 else ((0, .7, 1), (.7, 1, .714))):
+                inner = inner / math.cos(math.pi / n / 2) + .01      # stay behind the ring's flat pieces
                 w2 = r + t * .6 - r * inner
                 B(w2, deep - .2, r * (hi_ - lo), mat,
                   (x + s * (r * inner + w2 / 2), y, spring + r * lo))
@@ -282,7 +283,7 @@ def great_stair():
     for s in (-1, 1): B(3, 11, 24, "glaze", (s * 9.4, y + 3, 0))
     arch(0, 0, 16, 26, 10, "glaze", "gold", y=y + 3, n=9, top=36)
     for i in range(5): B(2.9, 3, 2.6, "glaze", (-8.6 + i * 4.3, y - .4, 36))
-    B(16, 1, 18, "door", (0, y + 7, 0)); B(13, 1, 5, "door", (0, y + 7, 18)); B(8, 1, 2.6, "door", (0, y + 7, 23))
+    B(16, 1, 26.5, "door", (0, y + 7, 0))
     for i in range(4): B(30 - i * 2, 2.4, .75 * (i + 1), "stone_light", (0, y - 12 + i * 2.4, 0))
     B(15.8, 15, 3, "stone_light", (0, y + .2, 0))
     kit("great_stair", support=True)

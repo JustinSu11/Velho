@@ -31,7 +31,7 @@
 "cloth_blue": ["#2F6DB5", "Fabric", 0],
 "cloth_gold": ["#E3A93B", "Fabric", 0],
 "lamp": ["#FFD27A", "Neon", 3],
-"door": ["#D99A3C", "Neon", 1.2],
+"door": ["#967346", "Neon", 2.2],
 "sky_tile": ["#1C3D78", "SmoothPlastic", 0.45],
 "star": ["#FFD96B", "Neon", 2.5]
 }
