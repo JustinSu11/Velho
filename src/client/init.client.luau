@@ -103,6 +103,9 @@ local function enterRoom(kind: string, reward: string)
 	end
 	local c = character()
 	if c then c:PivotTo(CFrame.lookAt(Vector3.new(midX, 4.5, 5), Vector3.new(midX, 4.5, Z))) end
+	-- Turning the body doesn't turn a first-person camera, so point it into the room too.
+	local cam = workspace.CurrentCamera :: Camera
+	cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, math.pi, 0)
 	Hud.wand(S.wands, S.active)
 	Hud.hint(if S.depth == 1 then "Click to cast  ·  Hold Space to hover  ·  1 / 2 to swap wands\nShoot the barrels. Fire and oil don't care whose side you're on." else "")
 	Hud.fade(false)
@@ -372,6 +375,8 @@ local tip = part(Vector3.new(0.24, 0.24, 0.24), Vector3.new(0, 2800, 0), Color3.
 for _, p in { hand, stick, tip } do p.CanCollide = false end
 RunService:BindToRenderStep("Wand", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if not S.wands then return end
+	-- The camera script locks the mouse again every frame, so free it after that while a menu is open.
+	if S.mode == "panel" then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
 	S.kick = math.max(0, (S.kick or 0) - dt * 8)
 	local base = (workspace.CurrentCamera :: Camera).CFrame * CFrame.new(1.1, -0.95 + math.sin(os.clock() * 2) * 0.02, -1.9 + S.kick * 0.25) * CFrame.Angles(math.rad(14 + S.kick * 16), math.rad(8), 0)
 	hand.CFrame, stick.CFrame, tip.CFrame = base, base * CFrame.new(0, 0.12, -0.95), base * CFrame.new(0, 0.12, -1.75)

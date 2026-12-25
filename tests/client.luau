@@ -62,7 +62,7 @@ while runs<RUNS and frames<60*60*25 do
   local w=M.waiting; M.waiting={}; for _,co in w do local ok,e=coroutine.resume(co); if not ok then error(debug.traceback(co,tostring(e)),0) end if coroutine.status(co)~="dead" then table.insert(M.waiting,co) end end
   for i=#delays,1,-1 do if delays[i][1]<=M.clock then local f=delays[i][2]; table.remove(delays,i); spawn(f) end end
   local bs,title=buttons()
-  if room~=lastRoom then lastRoom=room; roomStart=M.clock end
+  if room~=lastRoom then lastRoom=room; roomStart=M.clock; assert(cam.CFrame.LookVector.Z>.99,"camera should face into a new room") end
   if #bs>0 then once(title:gsub("%W","")) 
     if frames%20==0 then
       if title=="Pick a spell" then press(bs[math.random(#bs)])
@@ -94,7 +94,11 @@ while runs<RUNS and frames<60*60*25 do
     if frames==400 then key("Perf"); key("Stress"); stressed=true end
     if frames==470 then once("perf") end
   end
+  -- Roblox's camera script locks the mouse every frame. Menus must free it again.
+  local uis=svc.UserInputService; uis.MouseBehavior=rbx.Enum.MouseBehavior.LockCenter
   local t0=realClock(); hb:Fire(dt); for _,f in render do f(dt) end; drawT=math.max(drawT,realClock()-t0)
+  local open=#buttons()>0; local free=uis.MouseBehavior==rbx.Enum.MouseBehavior.Default
+  assert(open==free,open and "mouse is locked while a menu is open" or "mouse is free during play")
 end
 local n=0 for _,d in ws:GetDescendants() do n+=1 end
 print(string.format("%dx%d frames=%d runs=%d wins=%d deaths=%d game-minutes=%.1f instances-now=%d created=%d worst-frame-script=%.1fms real=%.0fs",VX,VY,frames,runs,wins,#deaths,M.clock/60,n,M.created,drawT*1000,realClock()-tReal))
