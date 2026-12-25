@@ -1,3 +1,7 @@
 build/
 # Built from src/ by `lune run build`. Committing it would make every two branches conflict.
 RoomNoita.rbxl
+# Built by `lune run maps/floor1/place` and `python maps/floor1/build.py`
+Floor1.rbxl
+maps/*/out/
+__pycache__/

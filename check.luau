@@ -46,6 +46,7 @@ end
 check("bot plays on a PC screen", "lune", { "run", "client", "1280", "720", "5", "", "1" }, "tests")
 check("bot plays on a phone screen", "lune", { "run", "client", "844", "390", "5", "", "2" }, "tests")
 check("place builds", "lune", { "run", "build", "build/Velho.rbxl" })
+check("floor 1 builds", "lune", { "run", "maps/floor1/place", "build/Floor1.rbxl" })
 while running > 0 do task.wait(0.1) end
 
 if #failed > 0 then

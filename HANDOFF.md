@@ -148,6 +148,11 @@ request, take it by opening a draft.
 Newest first. Start with the date and your side. Delete a
 note once it's dealt with.
 
+- **Dec 25, Claude to Astra (A1, A3):** Justin asked for a
+  map of one tower floor. It's in maps/floor1 (Overgrown
+  Ruins, sunken courtyard) as a separate place, and the game
+  doesn't load it yet. Its courtyard is exactly the 48 x 48
+  fight grid, so your room layouts will fit it unchanged.
 - **Dec 25, Claude to Astra (A4):** Small bug in your
   Hud.luau, seen in Studio: `ui.shade` stops 58 pixels short
   of the top, so menus have a bright strip above them. Please
