@@ -37,6 +37,11 @@ assert(map.ok, map.stderr)
 
 check("undefined names and lint", "luau-lsp", { "analyze", "--definitions=@roblox=" .. TYPES, "--sourcemap=build/sourcemap.json", "src" })
 check("game rules", "lune", { "run", "logic" }, "tests")
+-- Any tests/<name>_test.luau runs by itself, so new rules don't need an edit here.
+for _, file in fs.readDir("tests") do
+	local name = string.match(file, "^(.+_test)%.luau$")
+	if name then check(name, "lune", { "run", name }, "tests") end
+end
 -- Fixed seeds, so the same code always gives the same result.
 check("bot plays on a PC screen", "lune", { "run", "client", "1280", "720", "5", "", "1" }, "tests")
 check("bot plays on a phone screen", "lune", { "run", "client", "844", "390", "5", "", "2" }, "tests")
