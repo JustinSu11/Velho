@@ -90,7 +90,7 @@ same time share no files, so run them side by side.
   a fracture loses and keeps.
 
 ### A3. Early elite and room layouts (Astra)
-- Status: ready
+- Status: in progress
 - Files: src/shared/Enemies.luau, src/shared/Rooms.luau,
   new tests/elite_test.luau, ENEMIES and WAVES in Config
 - The floor 2 Spitter that marks the ground before a second
