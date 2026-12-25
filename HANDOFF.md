@@ -45,7 +45,7 @@ same time share no files, so run them side by side.
   nearest player who is up.
 
 ### C2. Send only what changed (Claude)
-- Status: being built
+- Status: done
 - Files: new src/shared/Sync.luau, tests/sync_test.luau
 - Packs the room into a small buffer, then only the changed
   cells. The test proves both copies match and prints bytes
@@ -104,9 +104,9 @@ world:input(id, { x, y, z, dx, dy, dz, held, active })
 world:step(dt)               -- returns a list of events
 
 -- Sync (C2). seen is the server's copy of what was sent.
-Sync.full(sim)               -- buffer with the whole room
+Sync.full(sim)               -- buffer with the whole room, and a new seen
 Sync.changes(sim, seen)      -- buffer, or nil if no change
-Sync.apply(sim, data)
+Sync.apply(sim, data)        -- on the player's own Sim.new, same size
 
 -- Tower (A1)
 local climb = Tower.new(checkpoint) -- starts on checkpoint + 1
