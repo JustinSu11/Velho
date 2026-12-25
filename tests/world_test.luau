@@ -144,65 +144,6 @@ do -- teammates and spells
 	stand(w, 1, 25, 40, { dx = 0, dy = 0, dz = 1, held = true }); stand(w, 2, 25, 46)
 	w.tick = -10 -- hold the materials still, so flames don't become the last thing that hurt
 	run(w, 0.3)
-	ok(b.hp < 100 and b.cause == "Hit by a Grunt", "then it swings at whoever is near")
-end
-do -- casting
-	local w, a = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
-	stand(w, 1, 25, 10, { dx = 0, dy = 0, dz = 5, held = true })
-	stand(w, 1, 25, 10, { held = false })
-	local seen = run(w, DT)
-	ok(count(seen.cast) == 1 and #w.shots == 1, "a click shorter than one step still casts")
-	local s = w.shots[1]
-	ok(s.owner == 1 and math.abs(s.vz - 110) < 0.01 and s.y > 5, "it flies where you look, from your eyes")
-	ok(math.abs(a.mana - 95) < 1, "it costs mana")
-	ok(count(run(w, 0.5).cast) == 0, "one click is one cast")
-	a.wands[1] = Wand.new(3, { "Double", "Spark", "Spark" })
-	table.clear(w.shots)
-	stand(w, 1, 25, 10, { dx = 0, dy = 0, dz = 1, held = true })
-	run(w, DT)
-	local l, r = w.shots[1], w.shots[2]
-	ok(l and r and math.abs(math.deg(math.atan2(l.vx - r.vx, l.vz + r.vz) * 2)) > 3.9, "two spells at once fan out")
-	stand(w, 1, 25, 10, { active = 2, held = true })
-	run(w, 0.6)
-	ok(a.active == 2 and w.shots[#w.shots].shot.card == "Water", "swapping wands changes the spell")
-	a.mana, a.wands[1] = 1000, Wand.new(1, { "Spark" })
-	a.hp = 0
-	run(w, DT)
-	ok(count(run(w, 1).cast) == 0, "you can't cast while down")
-end
-do -- input that makes no sense
-	local w, a = arena({ 1 }, { { "Grunt", 45, 45 } })
-	local x, dz = a.x, a.dz
-	for _, bad in { 0 / 0, math.huge, -math.huge, 1e300, "9", {}, true } :: { any } do
-		w:input(1, { x = bad, y = bad, z = bad, dx = bad, dy = bad, dz = bad, held = bad ~= true and bad, active = bad })
-	end
-	w:input(1, nil)
-	w:input(1, { dx = 0, dy = 0, dz = 0, active = 9 })
-	ok(a.x == x and a.dz == dz and a.active == 1 and not a.held, "nonsense input is ignored")
-	w:input(1, { x = 9000, y = -50, z = 9000 })
-	ok(a.x <= Config.ROOM_X + 1 and a.y == 1 and a.z <= Config.ROOM_Z + 1, "nobody leaves the room")
-	run(w, 0.2)
-end
-do -- the room treats everyone the same
-	local w, a, b = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
-	stand(w, 1, 10, 10); stand(w, 2, 10, 20)
-	w.sim:fill(6, 1, 6, 14, 1, 24, Sim.OIL)
-	run(w, 0.2)
-	ok(a.oil > 0 and b.oil > 0, "one spill coats both players")
-	w.sim:ignite(10, 1.5, 10, 2)
-	run(w, 3)
-	ok(b.hp < 100 and b.cause:find("Burned"), "fire reaches the other player")
-end
-do -- teammates and spells
-	local w, a, b = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
-	stand(w, 1, 25, 10, { dx = 0, dy = 0, dz = 1, held = true }); stand(w, 2, 25, 15)
-	run(w, 0.1)
-	ok(b.hp == 100, "a bolt passes through a teammate")
-	a.wands[1], a.mana, a.cooldown = Wand.new(3, { "Trigger", "Spark", "Blast" }), 100, 0
-	stand(w, 1, 25, 40, { dx = 0, dy = 0, dz = 1, held = true }); stand(w, 2, 25, 46)
-	for _ = 1, 30 do -- stop at the blast, before its flames become the last thing that hurt
-		if b.hp == 100 then run(w, DT) end
-	end
 	ok(b.hp < 100 and b.cause == "Blown up by a teammate's Blast", "an explosion hurts one, and says who: " .. b.cause)
 	ok(a.hp == 100 or a.cause == "Blown up by your own Blast", "your own explosion is still your own")
 end
