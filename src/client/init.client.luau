@@ -408,6 +408,7 @@ end
 local flamesAt = 0
 RunService.Heartbeat:Connect(function(dt)
 	if not S.sim then return end
+	perf.worst = math.max(perf.worst, dt) -- the real length, before the cap below
 	dt = math.min(dt, 0.1)
 	movePlayer(dt)
 	sendAim(dt)
@@ -428,7 +429,6 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	perf.frame += (dt - perf.frame) * 0.05
-	perf.worst = math.max(perf.worst, dt)
 	if perf.shown and os.clock() - perf.at > 1 then
 		Hud.perf(("%d fps   worst %d ms\ndrawing %.1f ms  %d parts\nserver fight %.1f ms\nserver packing %.1f ms\n%.1f KB/s in   seed %d"):format(1 / perf.frame, perf.worst * 1000, perf.draw * 1000, voxels.visible, perf.step, perf.pack, perf.bytes / 1000 / (os.clock() - perf.at), S.seed))
 		perf.at, perf.worst, perf.step, perf.pack, perf.bytes = os.clock(), 0, 0, 0, 0
@@ -485,12 +485,15 @@ onPress("Edit", true, function()
 	editWands()
 end, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 ContextActionService:SetPosition("Edit", UDim2.new(1, -95, 1, -170))
-onPress("Perf", false, function()
-	perf.shown = not perf.shown
-	if not perf.shown then Hud.perf("") end
-end, Enum.KeyCode.P)
+local function showPerf(on: boolean)
+	-- Start counting now, so slow frames from joining don't show up as slow play.
+	if on and not perf.shown then perf.at, perf.worst, perf.step, perf.pack, perf.bytes = os.clock(), 0, 0, 0, 0 end
+	perf.shown = on
+	if not on then Hud.perf("") end
+end
+onPress("Perf", false, function() showPerf(not perf.shown) end, Enum.KeyCode.P)
 onPress("Stress", false, function() -- worst case on purpose, see the server
-	perf.shown = true
+	showPerf(true)
 	act:FireServer("stress")
 end, Enum.KeyCode.B)
 
