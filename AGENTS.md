@@ -74,9 +74,12 @@ open RoomNoita.rbxl in Studio and press F5. Or download
 
 ## Where things are
 - src/shared: rules (Sim, Wand, Rooms, Enemies, Status,
-  Projectiles, Combat, Config)
-- src/client: game loop (init), Voxels, Hud, Fx, Creatures
-- src/server: ground and spawn point only
+  Projectiles, Combat, World, Config) and what gets sent
+  to players (Sync, Snap)
+- src/client: draws the game and sends input (init),
+  Voxels, Hud, Fx, Creatures
+- src/server: runs the fight for up to 4 players. The
+  messages it sends are listed at the top of its script.
 - tests: logic checks and a bot that plays the game
 - RoomNoita.rbxl: the Studio place. Built from src/ on your
   computer, not stored in git.
@@ -135,11 +138,13 @@ open RoomNoita.rbxl in Studio and press F5. Or download
   Never put it in a file or a chat.
 
 ## Status
-- Build 1 is a solo, block-art version: 5 rooms, 10 cards,
-  7 materials, 3 enemy types, 2 wands.
+- Playable now: a block-art run for 1 to 4 players, with
+  5 rooms, 10 cards, 7 materials, 3 enemy types, 2 wands.
+- Co-op passes bot tests but hasn't been run in real
+  Roblox yet.
 - Next: the two-player climb, split up in HANDOFF.md. The
   5-person playtest and phone frame-rate test are still to
   do, and they need people.
-- Not built: co-op, the tower, saving, gear, the market,
-  final art and sound.
+- Not built: the tower, reviving by hand, saving, gear, the
+  market, final art and sound.
 - Undecided: see "Open decisions" in docs/design.md.

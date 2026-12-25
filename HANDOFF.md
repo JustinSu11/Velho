@@ -71,7 +71,7 @@ same time share no files, so run them side by side.
   then checks that the cards add up.
 
 ### C4. Join the tower to co-op (Claude)
-- Status: waiting for C3, A1, A2 and A3
+- Status: waiting for A1, A2 and A3
 - Files: the C1 and C3 files
 
 ### A1. Tower rules (Astra)
