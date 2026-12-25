@@ -45,7 +45,7 @@ same time share no files, so run them side by side.
   nearest player who is up.
 
 ### C2. Send only what changed (Claude)
-- Status: ready
+- Status: being built
 - Files: new src/shared/Sync.luau, tests/sync_test.luau
 - Packs the room into a small buffer, then only the changed
   cells. The test proves both copies match and prints bytes
