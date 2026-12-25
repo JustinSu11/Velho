@@ -24,4 +24,11 @@ return {
 		{ Grunt = 5, Spitter = 3 },
 		{ Brute = 1, Grunt = 3, Spitter = 2 },
 	},
+
+	-- One block per part being built, so two agents never edit the same lines.
+	NET = {}, -- co-op
+
+	TOWER = {}, -- floors, clock, checkpoints
+
+	PHOENIX = {}, -- going down and being revived
 }
