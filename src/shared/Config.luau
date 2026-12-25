@@ -14,14 +14,17 @@ return {
 
 	ENEMIES = {
 		Grunt = { hp = 40, speed = 10, r = 1, h = 4, melee = 10, reach = 3.2, windup = 0.35, cooldown = 1.0, color = Color3.fromRGB(150, 70, 70) },
-		Spitter = { hp = 32, speed = 7, r = 1, h = 4, shoot = 2.6, keep = 16, windup = 0.45, color = Color3.fromRGB(90, 140, 70) },
-		Brute = { hp = 320, speed = 8, r = 2, h = 7, melee = 24, reach = 5, windup = 0.6, cooldown = 1.6, smash = true, color = Color3.fromRGB(110, 70, 140) },
+		Spitter = {
+			hp = 32, speed = 7, r = 1, h = 4, shoot = 2.6, keep = 16, windup = 0.45, color = Color3.fromRGB(90, 140, 70),
+			secondWindup = 0.7, flight = 0.75, markRadius = 1.2,
+		},
+		Brute = { hp = 420, speed = 8, r = 2, h = 7, melee = 24, reach = 5, windup = 0.6, cooldown = 1.6, smash = true, color = Color3.fromRGB(110, 70, 140) },
 	},
 	WAVES = { -- which enemies each room holds
 		{ Grunt = 3 },
-		{ Grunt = 4, Spitter = 1 },
+		{ Grunt = 4, EliteSpitter = 1 },
 		{ Grunt = 5, Spitter = 2 },
-		{ Grunt = 5, Spitter = 3 },
+		{ Grunt = 5, Spitter = 2, EliteSpitter = 1 },
 		{ Brute = 1, Grunt = 3, Spitter = 2 },
 	},
 

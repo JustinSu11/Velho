@@ -90,7 +90,8 @@ same time share no files, so run them side by side.
   a fracture loses and keeps.
 
 ### A3. Early elite and room layouts (Astra)
-- Status: in progress
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Brute now has 420 HP. Please relay and draw e.marks for live elite Spitters in C4. Floors 2 and 4 of each cycle spawn one.
 - Files: src/shared/Enemies.luau, src/shared/Rooms.luau,
   new tests/elite_test.luau, ENEMIES and WAVES in Config
 - The floor 2 Spitter that marks the ground before a second
