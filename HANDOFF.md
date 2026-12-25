@@ -38,7 +38,7 @@ The two are close, so treat this as a starting point:
 same time share no files, so run them side by side.
 
 ### C1. Fight without a screen (Claude)
-- Status: ready
+- Status: in progress
 - Files: new src/shared/World.luau, tests/world_test.luau
 - Moves the fight rules out of the client loop so a server
   can run them, for 1 to 4 players. Enemies chase the
