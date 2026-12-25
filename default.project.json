@@ -1,0 +1,13 @@
+{
+  "name": "Velho",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "ReplicatedStorage": { "Game": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server/Server.server.luau" } },
+    "StarterPlayer": {
+      "$properties": { "CameraMode": "LockFirstPerson" },
+      "StarterPlayerScripts": { "Main": { "$path": "src/client" } }
+    }
+  }
+}
