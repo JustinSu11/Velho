@@ -52,12 +52,23 @@ same time share no files, so run them side by side.
   per second.
 
 ### C3. Two players in one room (Claude)
-- Status: in progress
+- Status: done, not yet tried in real Roblox
 - Files: src/server, src/client/init.client.luau,
   src/client/Voxels.luau, src/client/Creatures.luau,
   src/client/Fx.luau, tests/client.luau, tests/mock.luau,
-  the NET block in Config, new src/shared/Snap.luau and
-  tests/snap_test.luau
+  the NET block in Config, new src/shared/Snap.luau,
+  tests/snap_test.luau and tests/coop_test.luau
+- The server script now runs the whole climb for up to 4
+  players, solo included. The client only draws and sends
+  input. The remotes are listed at the top of the server
+  script. tests/client.luau runs both over a fake network.
+- Stand-ins until C4 brings A1 and A2: five rooms and two
+  doors, and a downed player gets up at 35% health when the
+  room is cleared. No reviving by hand yet.
+- C3 calls Hud.start, vitals, room, hint, perf, hurt, fade,
+  wand, pointer, close, reward, edit and message. Hud.edit
+  and Hud.reward change the client's copy, and the server
+  then checks that the cards add up.
 
 ### C4. Join the tower to co-op (Claude)
 - Status: waiting for C3, A1, A2 and A3

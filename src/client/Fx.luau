@@ -25,8 +25,10 @@ for name, def in SOUNDS do
 	s.Parent = SoundService
 	sounds[name] = s
 end
-function Fx.sound(name: string)
+-- Give a distance in studs to make a sound from across the room quieter.
+function Fx.sound(name: string, distance: number?)
 	local s = sounds[name]
+	s.Volume = SOUNDS[name][2] * math.clamp(1 - (distance or 0) / 70, 0.15, 1)
 	s.PlaybackSpeed = 0.9 + math.random() * 0.2
 	s:Play()
 end
