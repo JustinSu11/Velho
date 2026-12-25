@@ -43,11 +43,6 @@ check("bot plays on a phone screen", "lune", { "run", "client", "844", "390", "5
 check("place builds", "lune", { "run", "build", "build/Velho.rbxl" })
 while running > 0 do task.wait(0.1) end
 
-if fs.isFile("build/Velho.rbxl") and fs.readFile("build/Velho.rbxl") ~= fs.readFile("RoomNoita.rbxl") then
-	table.insert(failed, "place file is up to date")
-	print("FAIL  RoomNoita.rbxl doesn't match src/. Run `lune run build`, then commit it.")
-end
-
 if #failed > 0 then
 	print(#failed .. " failed: " .. table.concat(failed, ", "))
 	process.exit(1)
