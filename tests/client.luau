@@ -299,6 +299,7 @@ local function sameRoom(c): boolean
 	return true
 end
 local worst, slowest, checks, lastWorld = 0, 0, 0, nil
+local panels = 0
 local function frame()
 	frames += 1
 	M.clock += DT
@@ -323,7 +324,17 @@ local function frame()
 			if c.idle then continue end
 			if #buttons > 0 then useMenu(c, buttons, title, all) else walk(c) end
 			if frames == 200 then once(c, "play") end
-			if frames == 400 then key(c, "Perf"); key(c, "Stress") end
+			if frames == 200 then key(c, "Perf") end
+			if frames == 400 then key(c, "Stress") end
+			if frames == 270 then
+				for _, o in c.gui:GetDescendants() do
+					local shown = o:IsA("TextLabel") and o.Text:match("worst (%d+) ms")
+					if shown then
+						assert(shown == "300", "the P panel should show the longest frame since it opened, not " .. shown)
+						panels += 1
+					end
+				end
+			end
 			if frames == 520 then once(c, "perf") end
 		end
 	end
@@ -341,7 +352,9 @@ local function frame()
 		-- Roblox's camera script locks the mouse every frame, unless the camera is Scriptable. Menus must switch it off.
 		c.uis.MouseBehavior = Enum.MouseBehavior.LockCenter
 		local t1 = os.clock()
-		c.game:GetService("RunService").Heartbeat:Fire(DT)
+		-- One slow frame before the P panel opens at frame 200, and one after.
+		local slow = if frames == 190 then 0.5 elseif frames == 220 then 0.3 else DT
+		c.game:GetService("RunService").Heartbeat:Fire(slow)
 		for _, f in c.render do f(DT) end
 		slowest = math.max(slowest, os.clock() - t1)
 		if c.sim then
@@ -507,5 +520,6 @@ if PLAYERS == 2 then
 	wait(1)
 	print("co-op situations fine")
 end
+assert(frames < 270 or panels > 0, "nobody got a P panel reading")
 print(string.format("%dx%d players=%d frames=%d climbs=%d wins=%d deaths=%d rooms=%d got-back-up=%d game-minutes=%.1f cells=%.1f KB/s each, worst frames: server %.1f ms, player %.1f ms, %d room checks, real=%.0fs",
 	VX, VY, PLAYERS, frames, finished, results.wins, results.deaths, results.rooms, results.revived, M.clock / 60, sent.bytes / 1000 / M.clock / PLAYERS, worst * 1000, slowest * 1000, checks, os.clock() - START))

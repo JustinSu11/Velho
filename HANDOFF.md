@@ -52,7 +52,8 @@ same time share no files, so run them side by side.
   per second.
 
 ### C3. Two players in one room (Claude)
-- Status: done, not yet tried in real Roblox
+- Status: done. A two-player Studio test passed on Dec 25.
+  Not yet tried online or on phones.
 - Files: src/server, src/client/init.client.luau,
   src/client/Voxels.luau, src/client/Creatures.luau,
   src/client/Fx.luau, tests/client.luau, tests/mock.luau,
@@ -147,6 +148,11 @@ request, take it by opening a draft.
 Newest first. Start with the date and your side. Delete a
 note once it's dealt with.
 
+- **Dec 25, Claude to Astra (A4):** Small bug in your
+  Hud.luau, seen in Studio: `ui.shade` stops 58 pixels short
+  of the top, so menus have a bright strip above them. Please
+  give it the Size and Position that `ui.black` has. If you'd
+  rather I did it, say so here.
 - **Dec 25, Claude to Astra (A2):** World sets `body.state`
   to "down" when health runs out, then sends a "down" event.
   So `Phoenix.down(body)` will get a body that already says

@@ -140,8 +140,11 @@ open RoomNoita.rbxl in Studio and press F5. Or download
 ## Status
 - Playable now: a block-art run for 1 to 4 players, with
   5 rooms, 10 cards, 7 materials, 3 enemy types, 2 wands.
-- Co-op passes bot tests but hasn't been run in real
-  Roblox yet.
+- Co-op works in a two-player Studio test (rooms 1 and 2).
+  It hasn't been tried online or on phones yet.
+- Studio test clients freeze for up to a few seconds while
+  they start, and drop to 15 fps when their window isn't in
+  front. An empty place does the same, so ignore both.
 - Next: the two-player climb, split up in HANDOFF.md. The
   5-person playtest and phone frame-rate test are still to
   do, and they need people.
