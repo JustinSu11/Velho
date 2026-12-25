@@ -248,7 +248,7 @@ if MODE in ("color", "all"):
     clay(False)
     light(sun=(56, 38), power=3.6, sun_hex="#FFE2B0", sky="#8FB6DC", horizon=FOG, fill=.75)
     paint({k: (v[0], None, v[2]) for k, v in pal.items()}, fog=FOG, near=170, far=900)
-    big = dict(size=(1600, 900), samples=48) if FULL else dict(size=(960, 540), samples=16)
+    big = dict(size=(1600, 900), samples=24) if FULL else dict(size=(960, 540), samples=16)
     shot("color_gate.png", **VIEW, **big); shot("color_side.png", **ALT, **big); shot("color_courtyard.png", **EYE, **big)
     if FULL: save("floor1.blend")
 if MODE == "look":        # quick close-ups while working

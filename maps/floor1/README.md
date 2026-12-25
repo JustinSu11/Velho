@@ -36,7 +36,8 @@ The map is code. Don't move things by hand in Studio.
 3. `python maps/floor1/build.py all` draws pictures into
    `out/` and writes `layout.json`. Use `look` for quick
    close-ups and `--tiers` for full-size pictures.
-4. `lune run maps/floor1/place` builds Floor1.rbxl.
+4. `lune run maps/floor1/place` builds Floor1.rbxl. Each CI
+   run on GitHub also has it as the "Floor1" download.
 
 `claykit.py` is the shared placing and checking helper.
 Everything is blocks and cylinders, so nothing is uploaded

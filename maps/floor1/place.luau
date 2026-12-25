@@ -50,9 +50,10 @@ for index, item in layout.items do
 		-- The ceiling lets the sun through, so the floor under it isn't dark.
 		p.CastShadow = tier ~= SMALL and cframe.Position.Y < 112
 		if shape[5] == "water" then p.Transparency = 0.25 end
-		if shape[5] == "lamp" or shape[5] == "door" then
+		local door = shape[5] == "door" and size.X > 15 -- one light for the whole doorway
+		if shape[5] == "lamp" or door then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness = c, if shape[5] == "door" then 40 else 18, 1
+			light.Color, light.Range, light.Brightness = c, if door then 26 else 18, if door then 0.5 else 1
 			light.Parent = p
 		end
 		count += 1

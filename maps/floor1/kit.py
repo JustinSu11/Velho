@@ -41,7 +41,7 @@ def arch(x, z, w, h, deep, mat, trim, y=0, n=7, top=None, fill=True):
     r = w / 2; spring = z + h - r; t = max(1.6, w * .11)
     for i in range(n):
         a = math.pi * (i + .5) / n; rr = r + t / 2
-        B(2 * (r + t) * math.sin(math.pi / n / 2) * 1.04, deep + 1.2, t, trim,
+        B(2 * (r + t) * math.sin(math.pi / n / 2) * 1.12, deep + 1.2, t, trim,
           (x + math.cos(a) * r, y, spring + math.sin(a) * r),
           (0, 90 - math.degrees(a), 0))
     if fill:
@@ -217,7 +217,7 @@ def build_kit():
     for i in range(9):
         y = -16 + i * 4; z = 2.4 * math.cos((i - 4) / 4 * math.pi / 2)
         B(13, 4.05, 3, "stone", (0, y, z)); 
-        for s in (-1, 1): B(1.6, 4.05, 2.4, "stone_light", (s * 6.4, y, z + 2.9))
+        for s in (-1, 1): B(1.6, 4, 3.9, "stone_light", (s * 6.4, y, z + 2.9))
     for y in (-17, 17):
         for s in (-1, 1): B(2.6, 2.6, 8.4, "stone", (s * 6.6, y, 0)); B(1.6, 1.6, 1.8, "lamp", (s * 6.6, y, 8.4)); B(3, 3, .7, "glaze", (s * 6.6, y, 10.2))
     kit("bridge", support=True)
