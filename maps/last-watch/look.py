@@ -6,7 +6,7 @@ FOG = (.42, .66, .62)
 def material(m):
     M = bpy.data.materials.new(m); M.use_nodes = True; n, l = M.node_tree.nodes, M.node_tree.links; n.clear()
     a = n.new("ShaderNodeVertexColor"); a.layer_name = "c"; g = n.new("ShaderNodeGamma"); g.inputs[1].default_value = 2.2; l.new(a.outputs[0], g.inputs[0])
-    e = n.new("ShaderNodeEmission"); e.inputs[0].default_value = (*FOG, 1); cam = n.new("ShaderNodeCameraData"); mp = n.new("ShaderNodeMapRange"); mp.inputs[1].default_value = 40; mp.inputs[2].default_value = 330; mp.inputs[4].default_value = .93
+    e = n.new("ShaderNodeEmission"); e.inputs[0].default_value = (*FOG, 1); cam = n.new("ShaderNodeCameraData"); mp = n.new("ShaderNodeMapRange"); mp.inputs[1].default_value = 60; mp.inputs[2].default_value = 620; mp.inputs[4].default_value = .93
     l.new(cam.outputs[2], mp.inputs[0]); mix = n.new("ShaderNodeMixShader"); l.new(mp.outputs[0], mix.inputs[0])
     if m in ("fire", "glow", "acid"): b = n.new("ShaderNodeEmission"); b.inputs[1].default_value = 1.4; l.new(g.outputs[0], b.inputs[0])
     else: b = n.new("ShaderNodeBsdfDiffuse"); l.new(g.outputs[0], b.inputs[0])
@@ -21,5 +21,5 @@ for p in S["parts"]:
     o.matrix_world = Matrix.Translation((x, -zz, y)) @ Matrix.Rotation(math.radians(p["yaw"]), 4, "Z") @ Matrix.Scale(k, 4); sc.collection.objects.link(o)
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.5, .74, .72, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .75
 sun = bpy.data.lights.new("s", "SUN"); sun.energy = 3.2; sun.color = (1, .92, .76); sun.angle = .02; so = bpy.data.objects.new("s", sun); so.rotation_euler = (math.radians(48), 0, math.radians(-38)); sc.collection.objects.link(so)
-v = list(map(float, sys.argv[2:])); c = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", c); sc.collection.objects.link(co); co.location = v[:3]; co.rotation_euler = (Vector(v[3:6]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler(); c.lens = v[6] if len(v) > 6 else 24; c.clip_end = 2000; sc.camera = co
+v = list(map(float, sys.argv[2:])); c = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", c); sc.collection.objects.link(co); co.location = v[:3]; co.rotation_euler = (Vector(v[3:6]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler(); c.lens = v[6] if len(v) > 6 else 24; c.clip_end = 3000; sc.camera = co
 sc.render.engine = "CYCLES"; sc.cycles.samples = 12; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 2; sc.render.resolution_x, sc.render.resolution_y = 1200, 675; sc.view_settings.view_transform = "Standard"; sc.render.filepath = sys.argv[1]; bpy.ops.render.render(write_still=True)
