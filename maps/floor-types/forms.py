@@ -9,10 +9,14 @@ def obj(bm,m,smooth=True):
     me=bpy.data.meshes.new(m); bm.to_mesh(me); bm.free(); me.materials.append(mat(m)); o=link(bpy.data.objects.new(m,me))
     if smooth: me.shade_smooth()
     return o
-def at(o,loc=(0,0,0),rot=(0,0,0),scale=1): o.location=loc; o.rotation_euler=[D2R(a) for a in rot]; o.scale=(scale,)*3 if isinstance(scale,(int,float)) else scale; return o
+def at(o,loc=(0,0,0),rot=(0,0,0),scale=1):
+    """move, turn, scale. Calls stack: at(at(o, a), b) does a first, then b"""
+    s=scale if hasattr(scale,"__len__") else (scale,)*3; o.matrix_basis=Matrix.LocRotScale(Vector(loc),__import__("mathutils").Euler([D2R(r) for r in rot]),Vector(s))@o.matrix_basis; return o
 def bake_mods(o):
     dg=bpy.context.evaluated_depsgraph_get(); me=bpy.data.meshes.new_from_object(o.evaluated_get(dg)); old=o.data; o.modifiers.clear(); o.data=me; me.name=o.name; return o
+Q=1.6   # how fine every sculpted piece is. 1 = the skill's default
 def sculpt(objs,voxel,soften=3,wobble=0,wsize=6,tris=4000,sharp=None,seed=0):
+    voxel=voxel/Q; soften=soften*2; tris=int(tris*Q*Q)
     """fuse parts into one hand-carved shape: no straight edge survives"""
     m=objs[0].data.materials[0]; V=[];F=[]; bpy.context.view_layer.update()
     for o in objs:

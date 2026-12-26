@@ -44,7 +44,7 @@ def out(g,s): g.t.links.new(s,g.t.nodes.new("ShaderNodeOutputMaterial").inputs[0
 def tree_of(m): 
     if not m.node_tree: m.use_nodes=True
     return m.node_tree
-def solid(name,img,scale=.12,top=None,topscale=.10,uv=False,shade="#4A5FA0",glow=0,moss=(.50,.66),amount=.55,edge=.5,rough=.95):
+def solid(name,img,scale=.12,top=None,topscale=.10,uv=False,shade="#4A5FA0",glow=0,moss=(.50,.66),amount=.55,edge=.5,rough=.95,fine=.5):
     """painted surface: texture x bottom-to-top gradient x light edges, moss where it faces up"""
     m=bpy.data.materials.get(name) or bpy.data.materials.new(name); g=G(tree_of(m)); co=g.n("TexCoord",3); s=lambda k:g.n("Mapping",i={0:co,3:(k,k,k)})
     box=lambda im,k:g.n("TexImage",image=im,projection="BOX",projection_blend=.35,i={0:s(k)})
@@ -54,9 +54,17 @@ def solid(name,img,scale=.12,top=None,topscale=.10,uv=False,shade="#4A5FA0",glow
     if top:
         nz=g.n("SeparateXYZ",2,i={0:geo(1)}); w=g.n("TexNoise",0,i={0:geo(0),2:.35,3:3}); mk=g.smooth(g.m("ADD",nz,g.m("MULTIPLY",g.m("SUBTRACT",w,.5),.9)),*moss); c=g.mix(mk,c,box(top,topscale))
     v=g.n("ObjectInfo",5); c=g.n("HueSaturation",i={0:g.rng(v,0,1,.49,.51),2:g.rng(v,0,1,.9,1.1),4:c}); m["albedo"]=c.node.name; c=g.mix(g.m("MULTIPLY",g.m("SUBTRACT",1,cloud(g)),.62),c,g.mix(1,c,lin(AIR["cool"]),"MULTIPLY"))
-    b=g.n("BsdfDiffuse",i={0:c}); 
+    if fine:                                                                    # chips, pits and hairline cracks that hold up at arm's length
+        k=(1.6 if uv else scale)*4.3; f=g.n("RGBToBW",i={0:g.n("TexImage",image=FINE[0] or fine_tex(),projection="BOX",projection_blend=.3,i={0:s(min(k,.42))})}); f2=g.n("RGBToBW",i={0:g.n("TexImage",image=FINE[0],projection="BOX",projection_blend=.3,i={0:s(min(k,.42)*.27)})}); h=g.m("ADD",g.m("MULTIPLY",f,.45),g.m("MULTIPLY",f2,.55))
+        c=g.mix(fine,c,g.mix(1,c,g.rng(h,.2,.8,.5,1.5),"MULTIPLY")); nb=g.n("Bump",i={"Strength":min(1,fine*1.1),"Distance":.13,"Height":g.m("ADD",h,g.m("MULTIPLY",g.n("RGBToBW",i={0:c}),.7))}); b=g.n("BsdfDiffuse",i={0:c,2:nb})
+    else: b=g.n("BsdfDiffuse",i={0:c})
     if glow: b=g.n("AddShader",i={0:b,1:g.n("Emission",i={0:c,1:glow})})
     out(g,air(g,b)); return m
+FINE=[None]
+def fine_tex(n=1024):
+    """a gray tile: grain, pits, and thin cracks with a lit lip"""
+    v=tex.fbm(n,24,2,4)*.55+tex.fbm(n,90,5,2)*.25+.12; w=np.abs(tex.fbm(n,7,11,4)-.5); cr=np.clip(1-w*46,0,1)*(tex.fbm(n,5,13,2)>.47); p=np.clip((tex.fbm(n,60,17,2)-.66)*6,0,1); v=v-cr*.42-p*.25+np.roll(cr,(3,3),(0,1))*(1-cr)*.18
+    st=tex.strokes(np.clip(v,0,1),["#101010","#606060","#A8A8A8","#FFFFFF"],5200,20,5,.8,.9,3,.05)[...,:1]; v=np.clip(v[...,None]*.6+st*.4,0,1); FINE[0]=image("t_fine",np.repeat(v,3,2)); return FINE[0]
 def leafy(name,img,dark,mid,light,cut=.5,gloss=0):
     """leaf cards lit as ONE soft cloud: shade stays cool and saturated, never black"""
     m=bpy.data.materials.get(name) or bpy.data.materials.new(name); g=G(tree_of(m)); t=g.n("TexImage",image=img); al=g.n("TexImage",1,image=img); L=sun_dir()

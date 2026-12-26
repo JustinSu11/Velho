@@ -95,3 +95,16 @@ def sky(w,seed,top,mid,low,lit,shade,banks=6):
     hz=np.clip(1-el*7,0,1)[...,None]; return np.clip(im*(1-hz*.8)+rgb8(low)*hz*.8,0,1)
 if __name__=="__main__":
     import cv2; S=sky(4096,8,"#0A66CF","#3A9FEB","#9FD6F3","#EEF3FB","#93ABDD"); cv2.imwrite('tex.jpg',cv2.resize((S[:1100,...,::-1]*255).astype(np.uint8),(2048,550)))
+
+# ---------- painted once, then reused: the brush work at 1024 is slow ----------
+import functools as _f, hashlib as _h, os as _o, tempfile as _t
+def _kept(fn):
+    @_f.wraps(fn)
+    def w(*a,**k):
+        d=_h.md5(fn.__name__.encode())
+        for x in (*a,*sorted(k.items())): d.update(np.ascontiguousarray(x).tobytes()+str(x.shape).encode() if isinstance(x,np.ndarray) else repr(x).encode())
+        p=_o.path.join(_t.gettempdir(),"floor_tex_"+d.hexdigest()+".npy")
+        if _o.path.exists(p): return np.load(p)
+        r=fn(*a,**k); q=p+str(_o.getpid())+".npy"; np.save(q,r); _o.replace(q,p); return r
+    return w
+strokes,rock,brick,bark,grass,sky,cards,water=[_kept(x) for x in (strokes,rock,brick,bark,grass,sky,cards,water)]

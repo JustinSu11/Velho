@@ -11,8 +11,12 @@ Concept pictures only: nothing here is in the game yet.
 | Boss | Alchemist's Laboratory | bare ring of flames in the dark |
 | Checkpoint | Floating Citadel | sudden calm, one gate |
 
+Every floor is ONE area. No paths to other areas: the way in
+and the way on sit right at its edge.
+
 Blue light always means a gate, so you are safe. Fight
-and boss floors never use it.
+and boss floors never use it. Warm
+orange light means the way on.
 
 Sources and full notes per type:
 https://claude.ai/artifact/9NtS2Ep4CqApwqsWRpE7ZT
@@ -26,6 +30,6 @@ Pictures and the .blend land in `out/` (not in git).
 
 ## Checked and not checked
 
-- The main path on the fight floor has no step above
+- The walk across the fight floor has no step above
   0.2 studs (checked in Blender, creatures ignored).
 - Not checked: Roblox import, frame rate, phones, fights.
