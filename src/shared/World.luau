@@ -4,10 +4,12 @@
 local Combat = require(script.Parent.Combat)
 local Config = require(script.Parent.Config)
 local Enemies = require(script.Parent.Enemies)
+local Phoenix = require(script.Parent.Phoenix)
 local Projectiles = require(script.Parent.Projectiles)
 local Rooms = require(script.Parent.Rooms)
 local Sim = require(script.Parent.Sim)
 local Status = require(script.Parent.Status)
+local Tower = require(script.Parent.Tower)
 local Wand = require(script.Parent.Wand)
 
 local World = {}
@@ -44,21 +46,25 @@ local function listBodies(self)
 	table.move(self.enemies, 1, #self.enemies, #self.bodies + 1, self.bodies)
 end
 
--- Pass the body from the last room to carry health, wands and mana over.
+-- A rested player with full health, holding these wands or the starting ones.
+function World.newPlayer(wands: any?)
+	local b = Status.newBody(Config.PLAYER_HP, 1, 5) :: any
+	b.isPlayer, b.state, b.mana, b.charge = true, "up", Config.MANA, 0
+	b.wands = wands or { Wand.new(4, { "Spark", "Spark", "Fireball" }), Wand.new(2, { "Water" }) }
+	b.active = 1
+	return b
+end
+
+-- Pass the body from the last room to carry health, wands and mana over. A body
+-- whose state is "out" only watches.
 function World:addPlayer(id, body: any?)
 	if self.players[id] then return self.players[id] end
 	assert(#self.order < World.MAX_PLAYERS, "this room is full")
-	local b = body
-	if not b then
-		b = Status.newBody(Config.PLAYER_HP, 1, 5) :: any
-		b.isPlayer, b.state, b.mana = true, "up", Config.MANA
-		b.wands = { Wand.new(4, { "Spark", "Spark", "Fireball" }), Wand.new(2, { "Water" }) }
-		b.active = 1
-	end
+	local b = body or World.newPlayer()
 	for _, w in b.wands do w.pointer = 1 end
 	b.id = id
 	b.oil, b.wet, b.burn, b.inAcid = 0, 0, 0, false
-	b.held, b.tapped, b.cooldown = false, false, 0
+	b.held, b.tapped, b.cooldown, b.reviving = false, false, 0, nil
 	table.insert(self.order, b)
 	b.x, b.y, b.z = 1 + Config.ROOM_X / 2 + SPAWN_X[#self.order], 1, SPAWN_Z
 	b.dx, b.dy, b.dz = 0, 0, 1
@@ -79,8 +85,9 @@ local function number(v: any): boolean
 	return type(v) == "number" and v == v and math.abs(v) < 1e6
 end
 
--- Where a player stands, where they look, and what they hold down. This comes
--- from their device, so anything that makes no sense is ignored.
+-- Where a player stands, where they look, what they hold down, and the id of the
+-- player they are trying to revive. This comes from their device, so anything
+-- that makes no sense is ignored.
 function World:input(id, new)
 	local b = self.players[id]
 	if not b or type(new) ~= "table" then return end
@@ -94,6 +101,7 @@ function World:input(id, new)
 		if d > 0.001 then b.dx, b.dy, b.dz = new.dx / d, new.dy / d, new.dz / d end
 	end
 	if b.wands[new.active] then b.active = new.active end
+	b.reviving = new.reviving
 	b.held = new.held == true
 	b.tapped = b.tapped or b.held -- a click shorter than one step still casts
 end
@@ -115,7 +123,7 @@ local function cast(self, b)
 	if b.mana < plan.cost then b.cooldown = 0.1; return end -- keep holding: it fires once mana is back
 	b.mana -= plan.cost
 	wand.pointer = plan.next
-	b.cooldown = if plan.ended then Config.RELOAD else Config.CAST_DELAY
+	b.cooldown = if plan.ended then Config.RELOAD else Tower.castDelay(Config.CAST_DELAY, b.charge)
 	local rx, rz = -b.dz, b.dx -- the player's right-hand side
 	local flat = math.sqrt(rx * rx + rz * rz)
 	if flat > 0.001 then rx, rz = rx / flat, rz / flat else rx, rz = 1, 0 end
@@ -160,12 +168,38 @@ local function impact(self, p, x, y, z, hitBody)
 	emit(self, { type = "hit", card = p.shot.card, grow = p.shot.grow, x = x, y = y, z = z })
 end
 
+-- Who is close enough to revive the player they are holding the key for.
+local function rescues(self)
+	local map = {}
+	for id, b in self.players do
+		local t = if b.reviving ~= nil then self.players[b.reviving] else nil
+		if t and t ~= b and isUp(b) and t.state == "down"
+			and (t.x - b.x) ^ 2 + (t.y - b.y) ^ 2 + (t.z - b.z) ^ 2 <= Config.PHOENIX.REVIVE_REACH ^ 2 then
+			map[id] = b.reviving
+		end
+	end
+	return map
+end
+
+local function stepPhoenix(self, dt: number, reviving)
+	local down, by = {}, {}
+	for _, b in self.order do if b.state == "down" then table.insert(down, b) end end
+	Phoenix.step(self.players, reviving, dt)
+	for helper, id in reviving do by[id] = by[id] or helper end
+	for _, b in down do
+		if b.state == "up" then emit(self, { type = "revive", id = b.id, by = by[b.id] })
+		elseif b.state == "out" then emit(self, { type = "out", id = b.id }) end
+	end
+end
+
 -- Moves the fight on and returns what happened, for sounds and effects:
 --   cast  { id, x, y, z }            a player cast
 --   hit   { card, grow, x, y, z }    a spell landed
 --   smash { x, y, z }                a Brute broke through something
 --   kill  { enemy, kind, x, y, z }   an enemy died
 --   down  { id, cause }              a player ran out of health
+--   revive { id, by }                a teammate got them back up
+--   out   { id }                     nobody did in time
 --   clear {}                         the last enemy died
 --   wipe  {}                         nobody is left standing, so the fight is over
 function World:step(dt: number)
@@ -174,6 +208,11 @@ function World:step(dt: number)
 	dt = math.min(dt, 0.1)
 	local sim = self.sim
 
+	local reviving = rescues(self)
+	for id, b in self.players do
+		if reviving[id] ~= nil then b.held, b.tapped = false, false end -- it takes both hands
+	end
+	stepPhoenix(self, dt, reviving)
 	for _, b in self.order do
 		if isUp(b) then
 			b.cooldown -= dt
@@ -222,6 +261,7 @@ function World:step(dt: number)
 	end
 	if up == 0 then
 		self.wiped = true
+		stepPhoenix(self, 0, {}) -- with nobody standing, there is no rescue to wait for
 		emit(self, { type = "wipe" })
 	elseif left == 0 and not self.cleared then
 		self.cleared = true

@@ -93,11 +93,15 @@ function Rooms.build(kind: string, depth: number)
 		if k > #spots - def.hangs and name ~= "pillar" and name ~= "tower" then hang(sim, spot[1], spot[2], def.hang) end
 	end
 	local enemies = {}
-	for enemyKind, count in Config.WAVES[math.min(depth, #Config.WAVES)] do
+	local wave = Config.WAVES[(depth - 1) % #Config.WAVES + 1]
+	for slot, count in wave do
+		-- Keep the Spitter kind for combat, acid spills and client models.
+		local elite = slot == "EliteSpitter"
+		local enemyKind = if elite then "Spitter" else slot
 		local e = Config.ENEMIES[enemyKind]
 		for _ = 1, count do
 			local x, y, z = Rooms.freeSpot(sim, e.r, e.h, 20)
-			table.insert(enemies, Enemies.new(enemyKind, x, y, z))
+			table.insert(enemies, Enemies.new(enemyKind, x, y, z, elite))
 		end
 	end
 	return { sim = sim, enemies = enemies, kind = kind, name = def.name }

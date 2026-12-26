@@ -112,7 +112,7 @@ local function join(id: number)
 	c.char, c.root, c.hum = body()
 	local far
 	far, c.farRoot, c.farHum = body() -- the same character as the server sees it, a little late
-	c.seen = inst("Player"); c.seen.UserId = id; c.seen._x.Character = far; c.seen.Parent = serverPlayers
+	c.seen = inst("Player"); c.seen.UserId = id; c.seen.DisplayName = "Player" .. -id; c.seen._x.Character = far; c.seen.Parent = serverPlayers
 	local me = inst("Player"); me.UserId = id; me._x.Character = c.char
 	c.gui = inst("PlayerGui"); c.gui.Parent = me
 	local plrs = c.game:GetService("Players")
@@ -198,9 +198,9 @@ local function key(c, name: string, state: string?) c.acts[name](name, (Enum.Use
 
 -- ---------- one bot ----------
 local Enemies, Config = server.need("Enemies"), server.need("Config")
-local results = { wins = 0, deaths = 0, revived = 0, together = 0, rooms = 0, spread = 0 }
+local results = { wins = 0, deaths = 0, revived = 0, outs = 0, together = 0, rooms = 0, spread = 0 }
 local finished, over = 0, false
-local DOORS = { 14.44, 35.56 }
+local DOOR = 25
 
 local function useMenu(c, buttons, title: string, all: string)
 	once(c, (title:gsub("%W", "")))
@@ -216,10 +216,15 @@ local function useMenu(c, buttons, title: string, all: string)
 			press(buttons[math.random(#buttons - 1)])
 		end
 		if c.edits % 9 == 5 then once(c, "edit") end
+	elseif title:match("^Floor %d+ cleared") then
+		press(buttons[1])
+	elseif title:match("^Checkpoint") then
+		for _, b in buttons do if b.Text == "Return to Sanctuary" then press(b) end end
+	elseif all:find("Your group is still climbing", 1, true) then -- wait for the others here
 	elseif not over then
 		over = true
 		finished += 1
-		if title == "You cleared the dungeon!" then results.wins += 1
+		if title == "Back in the Sanctuary" then results.wins += 1
 		else
 			assert(title == (if #clients > 1 then "Everyone is down" else "You died"), title)
 			results.deaths += 1
@@ -243,6 +248,13 @@ local function walk(c)
 			if d < nd and s:clearLine(p.X, p.Y + 1.5, p.Z, e.x, e.y + 2, e.z) then near, nd = e, d end
 		end
 	end
+	-- A teammate who is down comes first.
+	local fallen = nil
+	for _, b in world.order do if up and b ~= me and b.state == "down" then fallen = b end end
+	if (fallen ~= nil) ~= (c.using == true) then
+		c.using = fallen ~= nil
+		key(c, "Use", if fallen then "Begin" else "End")
+	end
 	c.turn -= DT
 	if c.turn <= 0 then
 		c.turn = 1; c.strafe = -c.strafe; c.space = math.random() < 0.25
@@ -255,8 +267,13 @@ local function walk(c)
 	else
 		mz = if p.Z < 25 then 0.7 else -0.7
 	end
-	if alive == 0 then -- walk to the door, zigzagging now and then to get around things
-		local dx = DOORS[1] - p.X
+	if fallen then
+		local ux, uz = fallen.x - p.X, fallen.z - p.Z
+		local far = math.max(0.01, math.sqrt(ux * ux + uz * uz))
+		mx, mz = if far > 4 then ux / far else 0, if far > 4 then uz / far else 0
+		if far > 4 and M.clock % 3 > 2 then mx, mz = -mz, mx end -- around whatever is in the way
+	elseif alive == 0 then -- walk to the door, zigzagging now and then to get around things
+		local dx = DOOR - p.X
 		mx, mz = math.clamp(dx, -1, 1), if math.abs(dx) > 3 and p.Z > 44 then 0 else 1
 		if M.clock % 4 > 2.2 and p.Z < 45 then
 			mx = if M.clock // 4 % 2 == 0 then 1 else -1
@@ -264,10 +281,9 @@ local function walk(c)
 		end
 		if math.random() < 0.05 then c.space = true end
 	elseif M.clock - roomStart > 60 then
-		mx = math.clamp(DOORS[1] - p.X, -1, 1)
+		mx = math.clamp(DOOR - p.X, -1, 1)
 	end
 	local speed = (c.hum.WalkSpeed or 0) * DT
-	if not up and me and M.clock - roomStart > 3 and frames % 60 == 0 and me.state == "down" then c.sawDown = true end
 	local nx, nz = p.X + mx * speed, p.Z + mz * speed
 	if fits(nx, p.Y - 2.95, p.Z) then p = V3.new(nx, p.Y, p.Z) elseif fits(nx, p.Y - 1.9, p.Z) then p = V3.new(nx, p.Y + 1.1, p.Z) end
 	if fits(p.X, p.Y - 2.95, nz) then p = V3.new(p.X, p.Y, nz) elseif fits(p.X, p.Y - 1.9, nz) then p = V3.new(p.X, p.Y + 1.1, nz) end
@@ -298,6 +314,7 @@ local function sameRoom(c): boolean
 	for i = 0, world.sim.n - 1 do if buffer.readu8(world.sim.grid, i) ~= buffer.readu8(c.sim.grid, i) then return false end end
 	return true
 end
+local sturdy = false -- keeps everyone who is standing alive, so stray acid can't change a test
 local worst, slowest, checks, lastWorld = 0, 0, 0, nil
 local panels = 0
 local function frame()
@@ -338,13 +355,18 @@ local function frame()
 			if frames == 520 then once(c, "perf") end
 		end
 	end
-	-- Everyone who can stand is up at the start of a room, even if they went down before.
+	-- Count rescues, and players nobody reached in time.
 	for _, c in clients do
 		local b = world and world.players[c.id]
 		if b then
-			if b.state == "down" then c.down = true elseif c.down then c.down = false; if world.depth > 1 or world.cleared then results.revived += 1 end end
+			if b.state == "down" then c.down = true
+			elseif c.down then
+				c.down = false
+				if b.state == "up" then results.revived += 1 elseif not world.wiped then results.outs += 1 end
+			end
 		end
 	end
+	if sturdy then for _, b in world.order do if b.state == "up" and b.hp > 0 then b.hp = b.maxHp end end end
 	local t0 = os.clock()
 	server.game:GetService("RunService").Heartbeat:Fire(DT)
 	worst = math.max(worst, os.clock() - t0)
@@ -386,6 +408,7 @@ local function settle(why: string)
 	local step = World.step
 	World.step = function() return {} end
 	wait(1)
+	while M.clock - roomStart < 1 do wait(0.5) end -- the group may have walked through the door just now
 	local alive = 0
 	for _, e in world.enemies do if e.hp > 0 then alive += 1 end end
 	for _, c in clients do
@@ -397,12 +420,19 @@ local function settle(why: string)
 end
 local function put(c, x: number, z: number) c.root.CFrame = CF.new(x, 4, z) end
 local function killAll() for _, e in world.enemies do e.hp = 0 end end
+local function button(c, label: string)
+	for _, b in (menu(c)) do if b.Text == label then press(b); return end end
+	error("no button " .. label .. " on " .. select(2, menu(c)))
+end
 local function finishMenu(c) -- take the first spell if offered, then press Done
 	assert(wait(5, function() return #menu(c) > 0 end), "a menu should open")
 	local buttons, title = menu(c)
+	assert(title == ("Floor %d cleared"):format(world.depth), title)
+	press(buttons[1])
+	buttons, title = menu(c)
 	if title == "Pick a spell" then press(buttons[1]); buttons, title = menu(c) end
 	assert(title == "Build your wands", title)
-	for _, b in buttons do if b.Text == "Done" then press(b) end end
+	button(c, "Done")
 	wait(0.3)
 end
 local function cards(id: number): string
@@ -413,7 +443,10 @@ end
 
 settle("after playing")
 if PLAYERS == 2 then
-	local a, b = clients[1], clients[2]
+	-- Two new players, so checkpoints the bots earned don't change what follows.
+	leave(clients[2]); leave(clients[1])
+	local a, b = join(-1), join(-2)
+	wait(3)
 	-- joining in the middle of a fight, and a full server
 	wait(3)
 	local late = join(-9)
@@ -432,33 +465,63 @@ if PLAYERS == 2 then
 
 	-- From here on nobody moves by themselves.
 	a.idle, b.idle = true, true
-	for _, c in clients do key(c, "Cast", "End") end
+	for _, c in clients do key(c, "Cast", "End"); key(c, "Use", "End") end
 	local function fresh() -- a new climb, in its first room, with nothing dangerous in it
-		for _, body in world.order do body.hp = 0 end
+		for _, body in world.order do -- wands survive a fall, so put the first ones back
+			body.wands[1].cards, body.wands[2].cards = { "Spark", "Spark", "Fireball", false }, { "Water", false }
+		end
+		for _, c in clients do if #menu(c) > 0 then finishMenu(c) end end -- loot pauses the room, so nobody can fall
 		local old = world
-		assert(wait(3, function() return #menu(a) > 0 and #menu(b) > 0 end), "both see the end")
+		assert(wait(5, function()
+			for _, body in world.order do body.hp = 0 end
+			return select(2, menu(a)) == "Everyone is down" and select(2, menu(b)) == "Everyone is down"
+		end), "both see the end")
 		press(menu(a)[1])
 		assert(wait(3, function() return world ~= old end), "either player can start again")
 		wait(1.5)
 		assert(#menu(b) == 0, "and the other one comes along")
 	end
 
-	-- one falls, the other clears the room
+	-- one falls, the other gets them up
 	fresh()
+	assert(world.depth == 1 and #world.enemies == 3, "the climb starts on floor 1")
+	local function calm() for _, e in world.enemies do e.def = table.clone(e.def); e.def.speed, e.def.melee, e.def.shoot, e.def.keep = 0, nil, 1e9, 1; e.cool = 1e9 end; for _, p in world.order do if p.state == "up" then p.hp, p.burn = 100, 0 end end end
+	calm()
+	put(a, 25, 4); put(b, 25, 20)
+	wait(0.5)
 	world.players[-1].hp = 0
 	wait(0.5)
 	assert(a.hum.WalkSpeed == 0 and b.hum.WalkSpeed > 0, "only the downed player stops")
 	local shotsBefore = world.lastShot
 	key(a, "Cast"); wait(0.5); key(a, "Cast", "End")
 	assert(world.lastShot == shotsBefore, "a downed player can't cast")
+	local function prompt(c) local r = c.gui:FindFirstChild("Hud"):FindFirstChild("Hint"):FindFirstChild("Phoenix"); return if r.Visible then r:FindFirstChild("TextLabel").Text else "" end
+	assert(prompt(a):find("You're down") and prompt(b) == "", "the prompt shows only when close enough")
+	key(b, "Use")
+	wait(1)
+	assert(world.players[-1].reviveSeconds == 0, "too far to revive")
+	put(b, 27, 6)
+	wait(1.5)
+	assert(prompt(b):find("Hold E to revive Player1"), prompt(b))
+	once(b, "revive")
+	assert(world.players[-1].reviveSeconds > 1, "reviving")
+	wait(2)
+	key(b, "Use", "End")
+	assert(world.players[-1].state == "up" and world.players[-1].hp == 35, "three seconds later they're up")
+	assert(a.hum.WalkSpeed > 0 and prompt(a) == "", "and moving")
+
+	-- loot waits while someone is down after the last kill
+	world.players[-1].hp = 0
 	killAll()
+	wait(3)
+	assert(world.cleared and #menu(b) == 0, "no loot while someone is down")
+	key(b, "Use"); wait(4); key(b, "Use", "End")
+	assert(world.players[-1].charge == 10, "a revive costs 10 of the 20 charge this floor gave")
 	finishMenu(a); finishMenu(b)
-	assert(world.players[-1].state == "up" and world.players[-1].hp == 35, "clearing the room gets them back up")
-	assert(a.hum.WalkSpeed > 0, "and moving")
 
 	-- changing a wand: the last card of the first wand is empty, so move a card there
 	local before = cards(-1)
-	key(a, "Edit")
+	key(a, "Use"); key(a, "Use", "End")
 	for _, i in { 1, 4 } do
 		local slots = {}
 		for _, d in (menu(a)) do if d.Text == "" then table.insert(slots, d) end end
@@ -482,8 +545,8 @@ if PLAYERS == 2 then
 
 	-- one player at a door, the other busy with their wands
 	local here = world
-	put(a, DOORS[1], 47)
-	key(b, "Edit")
+	put(a, DOOR, 47)
+	key(b, "Use"); key(b, "Use", "End")
 	wait(20)
 	assert(world == here, "the group waits")
 	local was = cards(-2)
@@ -498,15 +561,84 @@ if PLAYERS == 2 then
 	assert(cards(-2) ~= was, "and half-finished wand edits are kept")
 	assert(world.players[-1].z < 12 and world.players[-2].z < 12, "both start at the entrance")
 
-	-- different doors, then the same one
-	killAll()
-	finishMenu(a); finishMenu(b)
-	here = world
-	put(a, DOORS[1], 47); put(b, DOORS[2], 47)
-	wait(3)
-	assert(world == here, "different doors don't open")
-	put(a, DOORS[2], 47)
-	assert(wait(2, function() return world ~= here end), "the same door does")
+	-- both at the door: no waiting
+	sturdy = true
+	local function clearFloor(who)
+		calm()
+		wait(0.3)
+		killAll()
+		for _, c in who do finishMenu(c) end
+	end
+	local function goOn(who)
+		local from = world
+		for _, c in who do put(c, DOOR, 47) end
+		assert(wait(2, function() return world ~= from end), "the door opens")
+		wait(1.5)
+	end
+	clearFloor({ a, b })
+	put(a, DOOR, 47)
+	wait(2)
+	assert(world.depth == 2, "one at the door isn't enough")
+	goOn({ b })
+	local clock = b.gui:FindFirstChild("Hud"):FindFirstChild("Top"):FindFirstChild("TextLabel").Text
+	assert(clock:find("Floor 3") and tonumber(clock:match("0:(%d+)")) <= 1, "the clock starts on arrival, not on the walk to the door: " .. clock)
+	assert(#world.players[-1].wands[1].cards == 5, "floor 2 pays a wand slot")
+
+	-- floor 3: a falls and nobody comes
+	calm()
+	world.players[-1].hp = 0
+	wait(10.5)
+	assert(world.players[-1].state == "out" and a.hum.WalkSpeed > 0, "out after 10 seconds, but free to walk around")
+	clearFloor({ b })
+	assert(#menu(a) == 0, "no loot for someone who is out")
+	local late = join(-20)
+	wait(2)
+	assert(world.players[-20].state == "up", "a friend can join partway up")
+	late.idle = true
+	goOn({ b, late })
+	assert(world.depth == 4 and world.players[-1].state == "out", "and they stay out on the next floor")
+	settle("someone is watching")
+	clearFloor({ b, late })
+	goOn({ b, late })
+	assert(world.depth == 5 and world.kind == "Arena", "the boss is on floor 5")
+	clearFloor({ b, late })
+	local _, title = menu(b)
+	assert(title == "Checkpoint 5 secured", title)
+	once(b, "checkpoint")
+	assert(#menu(late) == 0, "joining late earns no checkpoint")
+	button(b, "Keep climbing")
+	wait(0.5)
+	assert(#menu(b) == 0, "back to the room")
+	goOn({ b, late })
+	assert(world.depth == 6 and world.players[-2].state == "up" and world.players[-2].charge == 100, "b goes on to floor 6 with their charge")
+	assert(world.players[-20].state == "out" and world.players[-1].state == "out", "the others can't skip there")
+	leave(late)
+
+	-- b falls on floor 6: everyone starts where the lowest checkpoint is, with their cards
+	local owned = cards(-2)
+	world.players[-2].hp = 0
+	assert(wait(2, function() return #menu(a) > 0 and #menu(b) > 0 end), "the climb ends")
+	button(b, "Climb again")
+	wait(2)
+	assert(world.depth == 1 and world.players[-1].state == "up" and world.players[-2].state == "up", "together again on floor 1")
+	assert(cards(-2) == owned and world.players[-2].charge == 0, "cards stay, charge goes")
+
+	-- floors 1 to 5 together, then one returns and the other goes on
+	for _ = 1, 4 do clearFloor({ a, b }); goOn({ a, b }) end
+	clearFloor({ a, b })
+	button(a, "Return to Sanctuary")
+	button(b, "Keep climbing")
+	wait(0.5)
+	_, title = menu(a)
+	assert(title == "Back in the Sanctuary" and world.players[-1].state == "out", title)
+	once(a, "home")
+	goOn({ b })
+	_, title = menu(a)
+	assert(world.depth == 6 and title == "Back in the Sanctuary", "still there while the other climbs")
+	button(a, "Climb again")
+	clearFloor({ b })
+	goOn({ b })
+	assert(world.depth == 7 and world.players[-1].state == "up" and world.players[-1].hp == 100, "a rejoins on the next floor")
 
 	-- resetting your character: down, then back at the entrance
 	wait(1.5)
@@ -521,5 +653,5 @@ if PLAYERS == 2 then
 	print("co-op situations fine")
 end
 assert(frames < 270 or panels > 0, "nobody got a P panel reading")
-print(string.format("%dx%d players=%d frames=%d climbs=%d wins=%d deaths=%d rooms=%d got-back-up=%d game-minutes=%.1f cells=%.1f KB/s each, worst frames: server %.1f ms, player %.1f ms, %d room checks, real=%.0fs",
-	VX, VY, PLAYERS, frames, finished, results.wins, results.deaths, results.rooms, results.revived, M.clock / 60, sent.bytes / 1000 / M.clock / PLAYERS, worst * 1000, slowest * 1000, checks, os.clock() - START))
+print(string.format("%dx%d players=%d frames=%d climbs=%d wins=%d deaths=%d floors=%d revived=%d out=%d game-minutes=%.1f cells=%.1f KB/s each, worst frames: server %.1f ms, player %.1f ms, %d room checks, real=%.0fs",
+	VX, VY, PLAYERS, frames, finished, results.wins, results.deaths, results.rooms, results.revived, results.outs, M.clock / 60, sent.bytes / 1000 / M.clock / PLAYERS, worst * 1000, slowest * 1000, checks, os.clock() - START))

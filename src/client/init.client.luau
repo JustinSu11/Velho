@@ -21,7 +21,6 @@ local Voxels = require(script:WaitForChild("Voxels"))
 
 local player = Players.LocalPlayer
 local X, Y, Z = Config.ROOM_X, Config.ROOM_Y, Config.ROOM_Z
-local EXIT_X = { 1 + X * 0.28, 1 + X * 0.72 }
 
 local net = game:GetService("ReplicatedStorage"):WaitForChild("Net")
 local fromRoom, fromSnap = net:WaitForChild("Room") :: RemoteEvent, net:WaitForChild("Snap") :: UnreliableRemoteEvent
@@ -54,27 +53,24 @@ for _, z in { 10, 25, 40 } do
 		light.Parent = lamp
 	end
 end
-local doorViews = {}
-for i, x in EXIT_X do
-	part(Vector3.new(8, 10, 0.6), Vector3.new(x, 6, Z + 0.9), Color3.fromRGB(40, 38, 48), Enum.Material.Metal)
-	local slab = part(Vector3.new(6, 8, 0.4), Vector3.new(x, 5, Z + 0.5), Color3.fromRGB(120, 50, 50), Enum.Material.SmoothPlastic)
-	local sign = Instance.new("BillboardGui")
-	sign.Size, sign.StudsOffsetWorldSpace, sign.AlwaysOnTop, sign.Enabled = UDim2.fromOffset(240, 92), Vector3.new(0, 6, -0.5), true, false
-	sign.Parent = slab
-	local label = Instance.new("TextLabel")
-	label.Size, label.BackgroundColor3, label.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.fromRGB(16, 14, 22), 0.25
-	label.Font, label.TextSize, label.TextColor3, label.TextWrapped = Enum.Font.GothamBold, 17, Color3.fromRGB(240, 236, 228), true
-	label.Parent = sign
-	doorViews[i] = { slab = slab, sign = sign, label = label }
-end
+part(Vector3.new(8, 10, 0.6), Vector3.new(midX, 6, Z + 0.9), Color3.fromRGB(40, 38, 48), Enum.Material.Metal)
+local slab = part(Vector3.new(6, 8, 0.4), Vector3.new(midX, 5, Z + 0.5), Color3.fromRGB(120, 50, 50), Enum.Material.SmoothPlastic)
+local sign = Instance.new("BillboardGui")
+sign.Size, sign.StudsOffsetWorldSpace, sign.AlwaysOnTop, sign.Enabled = UDim2.fromOffset(280, 92), Vector3.new(0, 6, -0.5), false, false
+sign.Parent = slab
+local label = Instance.new("TextLabel")
+label.Size, label.BackgroundColor3, label.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.fromRGB(16, 14, 22), 0.25
+label.Font, label.TextSize, label.TextColor3, label.TextWrapped = Enum.Font.GothamBold, 17, Color3.fromRGB(240, 236, 228), true
+label.Parent = sign
+local door = { slab = slab, sign = sign, label = label }
 
 -- ---------- state ----------
 -- mode: "wait" while a room loads, "play", or "panel" while a menu is open.
 local voxels = Voxels.new(shell)
 local S = {
 	mode = "wait", active = 1, hover = 1, held = false, clicks = 0, roomId = 0, seq = 0, snapAt = 0, sinceAim = 0,
-	body = { hp = Config.PLAYER_HP, maxHp = Config.PLAYER_HP, mana = Config.MANA, oil = 0, wet = 0, burn = 0, inAcid = false, up = true },
-	mates = {}, fires = {}, cause = "",
+	body = { hp = Config.PLAYER_HP, maxHp = Config.PLAYER_HP, mana = Config.MANA, oil = 0, wet = 0, burn = 0, inAcid = false, up = true, out = false, charge = 0 },
+	mates = {}, fires = {}, marks = {}, seconds = 0, cause = "",
 } :: any
 local enemies, shots, mateViews = {}, {}, {} -- by the server's ids
 local perf = { frame = 1 / 60, worst = 0, step = 0, pack = 0, draw = 0, bytes = 0, shown = false, at = 0 }
@@ -97,7 +93,7 @@ end
 local function clearViews()
 	for _, e in enemies do Creatures.remove(e.view) end
 	for _, s in shots do s.part:Destroy() end
-	enemies, shots, S.fires = {}, {}, {}
+	enemies, shots, S.fires, S.marks = {}, {}, {}, {}
 end
 
 local function sendGear()
@@ -108,40 +104,48 @@ end
 
 -- ---------- after a fight ----------
 local REWARD_TEXT = { Spell = "Reward: new spell", Slot = "Reward: +1 wand slot", Heal = "Reward: +50 health" }
+local KEY = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Use" else "E"
 
-local function drawDoors()
-	for i, d in doorViews do
-		local choice = S.doors and S.doors[i]
-		d.sign.Enabled = choice ~= nil
-		if choice then
-			local def = Rooms.Types[choice.kind]
-			d.slab.Color, d.slab.Material = Color3.fromRGB(90, 220, 130), Enum.Material.Neon
-			d.label.Text = def.name .. " (" .. def.hint .. ")\n" .. (if choice.kind == "Arena" then "Final room" else REWARD_TEXT[choice.reward])
-				.. (if S.atDoor and S.needed > 1 then "\n" .. S.atDoor[i] .. " of " .. S.needed .. " here" else "")
-		else
-			d.slab.Color, d.slab.Material = Color3.fromRGB(120, 50, 50), Enum.Material.SmoothPlastic
-		end
+local function nameOf(id: number): string
+	local mate = Players:GetPlayerByUserId(id)
+	return if mate and mate.DisplayName ~= "" then mate.DisplayName else "Your teammate"
+end
+
+local function drawDoor()
+	local d, next = door, S.door
+	d.sign.Enabled = next ~= nil
+	if next then
+		local def = Rooms.Types[next.kind]
+		d.slab.Color, d.slab.Material = Color3.fromRGB(40, 190, 50), Enum.Material.Neon
+		d.label.Text = "Floor " .. next.floor .. ": " .. def.name .. " (" .. def.hint .. ")\n" .. REWARD_TEXT[next.reward]
+			.. (if S.needed and S.needed > 1 then "\n" .. S.atDoor .. " of " .. S.needed .. " here" else "")
+	else
+		d.slab.Color, d.slab.Material = Color3.fromRGB(120, 50, 50), Enum.Material.SmoothPlastic
 	end
 end
 
+local WATCHING = "You're watching. You climb again when your group returns or falls."
 local function doorHint()
-	if S.mode ~= "play" or not S.doors then return end
-	local waiting = S.atDoor and S.needed > 1 and S.atDoor[1] + S.atDoor[2] > 0
-	Hud.hint(if waiting then "Meet at the same door. The group leaves within " .. Config.NET.DOOR_SECONDS .. " seconds."
-		elseif S.needed and S.needed > 1 then "Pick a door together. Press E to change your wands."
-		else "Pick a door. Press E to change your wands.")
+	if S.mode ~= "play" or not S.door then return end
+	Hud.hint(if S.watching then WATCHING
+		elseif S.needed and S.needed > 1 and S.atDoor > 0 then S.atDoor .. " of " .. S.needed .. " at the door. The group leaves within " .. Config.NET.DOOR_SECONDS .. " seconds."
+		else "Walk to the glowing door when you're ready. Press " .. KEY .. " to change your wands.")
 end
 
-local function editWands()
+local function backToPlay()
+	Hud.close()
+	Hud.wand(S.wands, S.active)
+	S.mode = "play"
+	doorHint()
+end
+
+local function editWands(after: (() -> ())?)
 	S.mode, S.held, S.editing = "panel", false, true
 	Hud.edit(S.wands, S.bag, function()
 		S.editing = false
 		sendGear()
-		Hud.close()
 		for _, w in S.wands do w.pointer = 1 end
-		Hud.wand(S.wands, S.active)
-		S.mode = "play"
-		doorHint()
+		if after then after() else backToPlay() end
 	end)
 end
 
@@ -157,10 +161,10 @@ function on.room(info, cells: buffer)
 	else
 		S.wands, S.bag = info.wands, info.bag
 	end
-	S.mode, S.held, S.roomId, S.name, S.depth, S.seed = "wait", false, info.id, info.name, info.depth, info.seed
-	S.doors, S.atDoor, S.needed, S.left, S.dead = nil, nil, nil, nil, {}
+	S.mode, S.held, S.roomId, S.name, S.floor, S.seed = "wait", false, info.id, info.name, info.floor, info.seed
+	S.door, S.atDoor, S.needed, S.left, S.dead, S.watching, S.reviving = nil, 0, nil, nil, {}, info.watching, nil
 	S.start = Vector3.new(info.x, 4.5, info.z)
-	if info.depth == 1 then S.active = 1 end
+	if first then S.active = 1 end
 	-- Take the new cells now: changes to them can arrive while the screen fades.
 	S.sim, S.loading = Sim.new(X, Y, Z), true
 	Sync.apply(S.sim, cells)
@@ -171,21 +175,25 @@ function on.room(info, cells: buffer)
 	for id, kind in info.enemies do
 		local def = kind and Config.ENEMIES[kind]
 		if def and not S.dead[id] then
-			local e: any = { kind = kind, def = def, r = def.r, h = def.h, hp = def.hp, maxHp = def.hp, x = 0, y = -20, z = 0, face = 0, wind = 0, oil = 0, wet = 0, burn = 0, inAcid = false, hurtAt = -10 }
+			local e: any = { kind = kind, def = def, r = def.r, h = def.h, hp = def.hp, maxHp = def.hp, elite = info.elites[id], x = 0, y = -20, z = 0, face = 0, wind = 0, oil = 0, wet = 0, burn = 0, inAcid = false, hurtAt = -10 }
 			e.view = Creatures.add(e)
 			enemies[id] = e
 		end
 	end
 	voxels:load(S.sim)
 	S.loading = false
-	drawDoors()
+	drawDoor()
 	goToStart()
 	Hud.wand(S.wands, S.active)
-	Hud.hint(if S.depth == 1 or first then "Click to cast  ·  Hold Space to hover  ·  1 / 2 to swap wands\nShoot the barrels. Fire and oil don't care whose side you're on." else "")
+	Hud.hint(if S.watching then WATCHING
+		elseif info.late then "You joined partway up, so the next boss won't earn you a checkpoint."
+		elseif S.floor == 1 or first then "Click to cast  ·  Hold Space to hover  ·  1 / 2 to swap wands\nShoot the barrels. Fire and oil don't care whose side you're on."
+		else "")
 	Hud.fade(false)
 	if S.roomId ~= info.id or S.mode ~= "wait" then return end
 	S.mode = "play"
 	doorHint()
+	if info.home then on.home(S.homeStart) end -- hasn't left that screen yet
 end
 
 function on.cells(data: buffer)
@@ -222,14 +230,25 @@ end
 function happened.down(e)
 	if e.id == player.UserId then
 		S.cause = e.cause
-		Hud.hint("You're down: " .. e.cause .. ".\nYou get back up if your teammate clears the room.")
 	else
-		Hud.hint("Your teammate is down. Clear the room to get them back up.")
+		Hud.hint(nameOf(e.id) .. " is down! Get to them and hold " .. KEY .. ".")
+	end
+end
+function happened.revive(e)
+	Fx.sound("win")
+	Hud.hint(if e.id == player.UserId then nameOf(e.by) .. " got you back up!" else nameOf(e.id) .. " is back up!")
+end
+function happened.out(e)
+	if e.id == player.UserId then
+		S.watching = true
+		Hud.hint(WATCHING)
+	else
+		Hud.hint(nameOf(e.id) .. " is out of this climb. They can climb again once your whole group returns.")
 	end
 end
 function happened.clear()
 	Fx.sound("win")
-	Hud.hint("Room cleared!  +15 health")
+	if not S.watching then Hud.hint("Floor cleared!  +15 health") end
 end
 function on.events(list)
 	for _, e in list do
@@ -242,36 +261,63 @@ function on.gear(wands, bag)
 	Hud.wand(S.wands, S.active)
 end
 
-function on.loot(ids)
-	if not ids then editWands(); return end
+-- Clear time, then a spell if there is one, then your wands, then the checkpoint.
+function on.loot(info)
+	local function checkpoint()
+		if not info.checkpoint then backToPlay(); return end
+		local waiting = {}
+		for id, b in S.mates do if b.out then table.insert(waiting, nameOf(id)) end end
+		Hud.checkpoint(info.checkpoint, function(climb: boolean)
+			act:FireServer("climb", climb)
+			if climb then backToPlay() end
+		end, if #waiting > 0 then table.concat(waiting, " and ") else nil)
+	end
 	S.mode, S.held = "panel", false
-	Hud.reward(ids, function(picked)
-		act:FireServer("pick", table.find(ids, picked))
-		table.insert(S.bag, picked)
-		editWands()
+	Hud.results(info.floor, info.seconds, info.bonus, info.best, function()
+		if not info.choices then editWands(checkpoint); return end
+		Hud.reward(info.choices, function(picked)
+			act:FireServer("pick", table.find(info.choices, picked))
+			table.insert(S.bag, picked)
+			editWands(checkpoint)
+		end)
 	end)
 end
 
-function on.doors(doors)
-	S.doors = doors
-	if not S.loading then drawDoors() end
+function on.door(next)
+	S.door = next
+	if not S.loading then drawDoor() end
 	doorHint()
 end
 
-function on.atDoor(counts, needed: number)
-	S.atDoor, S.needed = counts, needed
-	if S.doors and not S.loading then drawDoors() end
+function on.atDoor(here: number, needed: number)
+	S.atDoor, S.needed = here, needed
+	if S.door and not S.loading then drawDoor() end
 	doorHint()
 end
 
-function on.over(won: boolean, seconds: number)
+-- The Sanctuary isn't built yet, so a screen stands in for it.
+local function sanctuary(sub: string, start: number, again: () -> ())
 	S.mode, S.held, S.editing = "panel", false, false
+	Hud.message("Back in the Sanctuary", sub .. " You keep your wands and cards. Your next climb starts on floor " .. start .. ".", "Climb again", again)
+end
+
+function on.home(start: number)
+	S.homeStart, S.watching = start, true
+	sanctuary("Your group is still climbing.", start, function()
+		act:FireServer("again")
+		backToPlay()
+		Hud.hint("You'll join your group on their next floor.")
+	end)
+end
+
+function on.over(returned: boolean, floor: number, start: number)
 	local again = function() act:FireServer("again") end
-	if won then
-		Hud.message("You cleared the dungeon!", ("Time: %d:%02d. Best trick you pulled off?"):format(seconds // 60, seconds % 60), "Play again", again)
+	if returned then
+		sanctuary("You climbed to floor " .. floor .. ".", start, again)
 	else
+		S.mode, S.held, S.editing = "panel", false, false
 		local why = if S.cause ~= "" then S.cause .. ".  " else ""
-		Hud.message(if next(S.mates) then "Everyone is down" else "You died", why .. "You reached room " .. S.depth .. " of " .. Config.ROOMS_PER_RUN .. ".", "Try again", again)
+		Hud.message(if next(S.mates) then "Everyone is down" else "You died", why .. "You fell on floor " .. floor .. ". You keep your wands and cards. Your next climb starts on floor " .. start .. ".", "Climb again", again)
 	end
 end
 
@@ -289,7 +335,7 @@ fromSnap.OnClientEvent:Connect(function(data: buffer)
 	local snap, now = Snap.read(data), os.clock()
 	-- These can arrive late or out of order, so skip anything older than what is shown.
 	if S.loading or snap.room ~= S.roomId % 256 or (S.snapRoom == snap.room and (snap.seq - S.seq) % 65536 > 32768) then return end
-	S.seq, S.snapRoom, S.snapAt, S.fires = snap.seq, snap.room, now, snap.fires
+	S.seq, S.snapRoom, S.snapAt, S.fires, S.marks, S.seconds = snap.seq, snap.room, now, snap.fires, snap.marks, snap.seconds
 	perf.step, perf.pack = math.max(perf.step, snap.stepMs), math.max(perf.pack, snap.packMs)
 
 	local me = snap.players[player.UserId]
@@ -349,7 +395,7 @@ end
 local function movePlayer(dt: number)
 	local _, hum, root = character()
 	if not hum or not root then return end
-	local free = S.mode == "play" and S.body.up
+	local free = S.mode == "play" and (S.body.up or S.body.out) -- someone who is out may walk around and watch
 	hum.WalkSpeed = if free then Config.WALK_SPEED else 0
 	if hum.FloorMaterial ~= Enum.Material.Air then
 		S.hover = math.min(1, S.hover + dt / Config.HOVER_REFILL)
@@ -363,7 +409,7 @@ local function movePlayer(dt: number)
 		end
 	end
 	local k = Fx.shake * 0.35
-	local low = if S.body.up then 0 else -3 -- on the floor
+	local low = if S.body.up or S.body.out then 0 else -3 -- on the floor
 	hum.CameraOffset = Vector3.new((math.random() - 0.5) * k, (math.random() - 0.5) * k + low, 0)
 end
 
@@ -371,7 +417,33 @@ local function sendAim(dt: number)
 	S.sinceAim += dt
 	if S.mode == "wait" or S.sinceAim < 1 / Config.NET.INPUT_HZ then return end
 	S.sinceAim = 0
-	aim:FireServer(S.roomId, (workspace.CurrentCamera :: Camera).CFrame.LookVector, S.held, S.clicks, S.active)
+	aim:FireServer(S.roomId, (workspace.CurrentCamera :: Camera).CFrame.LookVector, S.held, S.clicks, S.active, S.reviving)
+end
+
+-- Who you can revive from here, and the prompt while anyone nearby (or you) is down.
+local function rescue()
+	S.reviving, S.near = nil, nil
+	if S.mode ~= "play" then return end
+	local me = S.body
+	if not me.up then
+		if not me.out and me.downLeft then Hud.revive("", me.downLeft, me.revived) else Hud.revive(nil) end
+		return
+	end
+	local _, _, root = character()
+	local id, reach = nil, Config.PHOENIX.REVIVE_REACH - 0.5 -- a little less, so the server agrees
+	for other, b in S.mates do
+		if root and not b.up and not b.out then
+			local d = (Vector3.new(b.x, b.y, b.z) - (root.Position - Vector3.new(0, 3, 0))).Magnitude
+			if d < reach then id, reach = other, d end
+		end
+	end
+	S.near = id
+	if id then
+		if S.using then S.reviving = id end
+		Hud.revive(nameOf(id), S.mates[id].downLeft, S.mates[id].revived, KEY)
+	else
+		Hud.revive(nil)
+	end
 end
 
 local function drawActors(now: number)
@@ -411,6 +483,7 @@ RunService.Heartbeat:Connect(function(dt)
 	perf.worst = math.max(perf.worst, dt) -- the real length, before the cap below
 	dt = math.min(dt, 0.1)
 	movePlayer(dt)
+	rescue()
 	sendAim(dt)
 	local t0 = os.clock()
 	if not S.loading then voxels:flush(S.sim) end
@@ -422,10 +495,17 @@ RunService.Heartbeat:Connect(function(dt)
 		for i, f in S.fires do spots[i] = Vector3.new(f[1] + 0.5, f[2] + 0.7, f[3] + 0.5) end
 		Fx.fires(spots)
 	end
+	local marks = {}
+	for i, m in S.marks do
+		local y = 1
+		while y < Y and S.sim:get(m.x, y, m.z) ~= Sim.AIR do y += 1 end -- on top of whatever is there
+		marks[i] = { pos = Vector3.new(m.x, y, m.z), r = m.r, left = math.max(0, m.left - (t0 - S.snapAt)) }
+	end
+	Fx.marks(marks)
 	Fx.step(dt)
 	Hud.vitals(S.body, S.body.mana, Config.MANA, S.hover, Creatures.stain(S.body))
 	if S.left then
-		Hud.room(S.name .. "  ·  Room " .. S.depth .. " of " .. Config.ROOMS_PER_RUN, if S.left > 0 then S.left .. (if S.left == 1 then " enemy left" else " enemies left") else "Cleared")
+		Hud.floor(S.floor, S.seconds, S.name .. (if S.body.charge > 0 then "  ·  Charge " .. S.body.charge else ""), S.left)
 	end
 
 	perf.frame += (dt - perf.frame) * 0.05
@@ -479,12 +559,17 @@ onPress("Wand 1", false, function() swapTo(1) end, Enum.KeyCode.One)
 onPress("Wand 2", false, function() swapTo(2) end, Enum.KeyCode.Two)
 onPress("Swap", true, function() swapTo(3 - S.active) end, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 ContextActionService:SetPosition("Swap", UDim2.new(1, -170, 1, -160))
-onPress("Edit", true, function()
-	if not S.doors then return end
-	act:FireServer("edit")
-	editWands()
-end, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-ContextActionService:SetPosition("Edit", UDim2.new(1, -95, 1, -170))
+-- Hold to revive someone close by. Otherwise it opens your wands once the floor is clear.
+ContextActionService:BindAction("Use", function(_, state)
+	S.using = state == Enum.UserInputState.Begin
+	if S.using and S.mode == "play" and S.body.up and not S.near and S.door then
+		act:FireServer("edit")
+		editWands()
+	end
+	return Enum.ContextActionResult.Pass
+end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+ContextActionService:SetTitle("Use", "Use")
+ContextActionService:SetPosition("Use", UDim2.new(1, -95, 1, -170))
 local function showPerf(on: boolean)
 	-- Start counting now, so slow frames from joining don't show up as slow play.
 	if on and not perf.shown then perf.at, perf.worst, perf.step, perf.pack, perf.bytes = os.clock(), 0, 0, 0, 0 end
