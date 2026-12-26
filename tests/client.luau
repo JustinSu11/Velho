@@ -314,6 +314,7 @@ local function sameRoom(c): boolean
 	for i = 0, world.sim.n - 1 do if buffer.readu8(world.sim.grid, i) ~= buffer.readu8(c.sim.grid, i) then return false end end
 	return true
 end
+local sturdy = false -- keeps everyone who is standing alive, so stray acid can't change a test
 local worst, slowest, checks, lastWorld = 0, 0, 0, nil
 local panels = 0
 local function frame()
@@ -365,6 +366,7 @@ local function frame()
 			end
 		end
 	end
+	if sturdy then for _, b in world.order do if b.state == "up" and b.hp > 0 then b.hp = b.maxHp end end end
 	local t0 = os.clock()
 	server.game:GetService("RunService").Heartbeat:Fire(DT)
 	worst = math.max(worst, os.clock() - t0)
@@ -406,6 +408,7 @@ local function settle(why: string)
 	local step = World.step
 	World.step = function() return {} end
 	wait(1)
+	while M.clock - roomStart < 1 do wait(0.5) end -- the group may have walked through the door just now
 	local alive = 0
 	for _, e in world.enemies do if e.hp > 0 then alive += 1 end end
 	for _, c in clients do
@@ -464,12 +467,15 @@ if PLAYERS == 2 then
 	a.idle, b.idle = true, true
 	for _, c in clients do key(c, "Cast", "End"); key(c, "Use", "End") end
 	local function fresh() -- a new climb, in its first room, with nothing dangerous in it
-		for _, body in world.order do
-			body.hp = 0
-			body.wands[1].cards, body.wands[2].cards = { "Spark", "Spark", "Fireball", false }, { "Water", false } -- wands survive a fall
+		for _, body in world.order do -- wands survive a fall, so put the first ones back
+			body.wands[1].cards, body.wands[2].cards = { "Spark", "Spark", "Fireball", false }, { "Water", false }
 		end
+		for _, c in clients do if #menu(c) > 0 then finishMenu(c) end end -- loot pauses the room, so nobody can fall
 		local old = world
-		assert(wait(3, function() return #menu(a) > 0 and #menu(b) > 0 end), "both see the end")
+		assert(wait(5, function()
+			for _, body in world.order do body.hp = 0 end
+			return select(2, menu(a)) == "Everyone is down" and select(2, menu(b)) == "Everyone is down"
+		end), "both see the end")
 		press(menu(a)[1])
 		assert(wait(3, function() return world ~= old end), "either player can start again")
 		wait(1.5)
@@ -556,6 +562,7 @@ if PLAYERS == 2 then
 	assert(world.players[-1].z < 12 and world.players[-2].z < 12, "both start at the entrance")
 
 	-- both at the door: no waiting
+	sturdy = true
 	local function clearFloor(who)
 		calm()
 		wait(0.3)
