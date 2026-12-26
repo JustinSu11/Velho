@@ -14,14 +14,17 @@ return {
 
 	ENEMIES = {
 		Grunt = { hp = 40, speed = 10, r = 1, h = 4, melee = 10, reach = 3.2, windup = 0.35, cooldown = 1.0, color = Color3.fromRGB(150, 70, 70) },
-		Spitter = { hp = 32, speed = 7, r = 1, h = 4, shoot = 2.6, keep = 16, windup = 0.45, color = Color3.fromRGB(90, 140, 70) },
-		Brute = { hp = 320, speed = 8, r = 2, h = 7, melee = 24, reach = 5, windup = 0.6, cooldown = 1.6, smash = true, color = Color3.fromRGB(110, 70, 140) },
+		Spitter = {
+			hp = 32, speed = 7, r = 1, h = 4, shoot = 2.6, keep = 16, windup = 0.45, color = Color3.fromRGB(90, 140, 70),
+			secondWindup = 0.7, flight = 0.75, markRadius = 1.2,
+		},
+		Brute = { hp = 420, speed = 8, r = 2, h = 7, melee = 24, reach = 5, windup = 0.6, cooldown = 1.6, smash = true, color = Color3.fromRGB(110, 70, 140) },
 	},
 	WAVES = { -- which enemies each room holds
 		{ Grunt = 3 },
-		{ Grunt = 4, Spitter = 1 },
+		{ Grunt = 4, EliteSpitter = 1 },
 		{ Grunt = 5, Spitter = 2 },
-		{ Grunt = 5, Spitter = 3 },
+		{ Grunt = 5, Spitter = 2, EliteSpitter = 1 },
 		{ Brute = 1, Grunt = 3, Spitter = 2 },
 	},
 
@@ -35,7 +38,19 @@ return {
 		CLEAR_REVIVE = 0.35, -- health a downed player gets back once the room is cleared
 	},
 
-	TOWER = {}, -- floors, clock, checkpoints
+	TOWER = {
+		ELITE_FLOORS = { [2] = true, [4] = true },
+		-- Active seconds for +2 and +1 materials, by floor within each climb.
+		BONUS_SECONDS = { { 45, 65 }, { 45, 60 }, { 45, 60 }, { 60, 90 }, { 90, 150 } },
+		CHARGE_PER_CLEAR = 20,
+		MAX_CHARGE = 100,
+		MAX_CAST_SPEED_BONUS = 0.25,
+	},
 
-	PHOENIX = {}, -- going down and being revived
+	PHOENIX = {
+		DOWN_SECONDS = 10,
+		REVIVE_SECONDS = 3,
+		REVIVE_HEALTH = 0.35, -- fraction of maximum health
+		CHARGE_LOSS = 10, -- points spent by the revived player
+	},
 }

@@ -76,21 +76,24 @@ same time share no files, so run them side by side.
 - Files: the C1 and C3 files
 
 ### A1. Tower rules (Astra)
-- Status: ready
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Please call climb:next() at startup and after clear, step(dt) during active play and clear(world.players) once per clear. Use Tower.castDelay(base, body.charge) between casts. Carry personal charge and checkpoint across rooms.
 - Files: new src/shared/Tower.luau, tests/tower_test.luau,
   the TOWER block in Config
 - Five-floor climb, boss on every fifth floor, count-up
   clock, bonus tiers, checkpoints, Arcane Charge.
 
 ### A2. Phoenix and Mana Fracture (Astra)
-- Status: ready
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Please step Phoenix with a server-validated helper ID to target ID map, including on wipes before transition. Call fracture on each out player run. Sync downLeft and reviveSeconds for the HUD.
 - Files: new src/shared/Phoenix.luau,
   tests/phoenix_test.luau, the PHOENIX block in Config
 - 10 seconds down, 3-second revive at 35% health, and what
   a fracture loses and keeps.
 
 ### A3. Early elite and room layouts (Astra)
-- Status: ready
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Brute now has 420 HP. Please relay and draw e.marks for live elite Spitters in C4. Floors 2 and 4 of each cycle spawn one.
 - Files: src/shared/Enemies.luau, src/shared/Rooms.luau,
   new tests/elite_test.luau, ENEMIES and WAVES in Config
 - The floor 2 Spitter that marks the ground before a second
@@ -98,7 +101,8 @@ same time share no files, so run them side by side.
   420, Config says 320.
 
 ### A4. Screens for the climb (Astra)
-- Status: ready
+- Status: implemented and checked locally. C4 integration pending.
+- Astra to Claude (Dec 25) — Menu shade fixed. Please wire Hud.floor(floor, seconds, title, remaining), Hud.revive(name, downLeft, fraction, key) with nil to clear or empty name for self, Hud.results(floor, seconds, bonus, best, done) and Hud.checkpoint(floor, chosen) with true to continue. Please confirm the Velho Team Create place ID before any live script sync.
 - Files: src/client/Hud.luau
 - Floor clock, revive prompt, floor-clear results, and
   Return or Keep climbing. Add functions that take plain

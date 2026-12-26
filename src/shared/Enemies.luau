@@ -4,10 +4,12 @@ local Status = require(script.Parent.Status)
 local Enemies = {}
 local GRAVITY, LOB_GRAVITY = 60, 45
 
-function Enemies.new(kind: string, x: number, y: number, z: number)
+function Enemies.new(kind: string, x: number, y: number, z: number, elite: boolean?)
 	local def = Config.ENEMIES[kind]
 	local e: any = Status.newBody(def.hp, def.r, def.h)
 	e.kind, e.def = kind, def
+	e.elite = elite == true
+	if e.elite then e.marks = {} end
 	e.x, e.y, e.z = x, y, z
 	e.vy, e.face, e.stuck, e.wind, e.cool, e.grounded = 0, 0, 0, 0, 0.8 + math.random(), false
 	return e
@@ -57,6 +59,15 @@ local function walk(e, sim, dx: number, dz: number, dt: number)
 	return nil
 end
 
+local function lob(e, shoot, x, y, z, t, dt)
+	local vx, vz = (x - e.x) / t, (z - e.z) / t
+	-- Projectiles.step applies gravity before moving each frame.
+	local vy = (y - (e.y + 3.2)) / t + 0.5 * LOB_GRAVITY * (t + dt)
+	local speed = math.sqrt(vx * vx + vy * vy + vz * vz)
+	if speed == 0 then return end
+	shoot(e, vx / speed, vy / speed, vz / speed, speed)
+end
+
 -- shoot(e, dx, dy, dz, speed) lobs acid. Returns "smash", "hit" or nil for effects.
 function Enemies.step(e, sim, player, others, dt: number, shoot)
 	local def, event = e.def, nil
@@ -65,6 +76,14 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 	local ux, uz = dx / dist, dz / dist
 	e.face = math.atan2(-dx, -dz)
 	e.cool -= dt
+	local mark = e.elite and e.marks[1]
+	if mark then
+		mark.left -= dt
+		-- World cancels a windup if the target goes down or leaves.
+		if mark.left <= 0 or (e.followup and e.wind <= 0) then
+			e.marks[1], e.followup = nil, nil
+		end
+	end
 
 	-- gravity
 	e.vy = math.max(-50, e.vy - GRAVITY * dt)
@@ -87,12 +106,16 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 					Status.hurt(player, def.melee, "Hit by a " .. e.kind)
 					event = "hit"
 				end
+			elseif e.followup then
+				-- Aim at the original floor mark, even after the player dodges.
+				lob(e, shoot, mark.x, 1, mark.z, def.flight, dt)
+				mark.left, e.followup = def.flight, nil
 			else
-				local speedH = 26
-				local t = math.max(0.25, dist / speedH)
-				local vy = (player.y + 2.5 - (e.y + 3.2)) / t + 0.5 * LOB_GRAVITY * t
-				local v = math.sqrt((dist / t) ^ 2 + vy * vy)
-				shoot(e, ux * dist / t / v, vy / v, uz * dist / t / v, v)
+				lob(e, shoot, player.x, player.y + 2.5, player.z, math.max(0.25, dist / 26), dt)
+				if e.elite then
+					e.wind, e.followup = def.secondWindup, true
+					e.marks[1] = { x = player.x, z = player.z, r = def.markRadius, left = e.wind + def.flight }
+				end
 			end
 		end
 		return event
