@@ -60,7 +60,13 @@ local function readMesh(name: string): EditableMesh
 end
 
 local HARD = { stone = true, rock = true, wood = true, planks = true, bark = true }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0 }
+-- the glowing colors, held back so that they don't burn out to white or yellow
+local DIM: { [string]: Color3 } = {
+	acid = Color3.new(0.6, 0.56, 0.45),
+	glow = Color3.new(0.6, 0.64, 0.66),
+	fire = Color3.new(0.85, 0.6, 0.5),
+}
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.1 }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -96,13 +102,13 @@ for _, info in scene.parts do
 	end
 	local p = made:Clone()
 	p.Name = info.mesh
-	p.Color = Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
+	p.Color = DIM[mat] or Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
 	p.CanCollide = info.solid and HARD[mat] == true
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
-	if mat == "oil" or mat == "water" then
-		p.Reflectance = 0.18
+	if mat == "oil" then
+		p.Reflectance = 0.04
 	end
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
@@ -203,16 +209,16 @@ L.Ambient = Color3.fromRGB(96, 128, 126)
 L.OutdoorAmbient = Color3.fromRGB(138, 172, 164)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
-L.EnvironmentSpecularScale = 0.2
+L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
-L.FogColor = Color3.fromRGB(132, 182, 172)
+L.FogColor = Color3.fromRGB(118, 168, 160)
 L.FogStart = 40
 L.FogEnd = 560
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.04, Contrast = 0.08, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.15, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
@@ -220,10 +226,11 @@ do
 	local down = dome:AddNormal(-Vector3.yAxis)
 	local rings: { { number } } = {}
 	local tones: { number } = {}
-	for i = 0, 8 do
-		local a = math.rad(i * 11.25)
+	for i = 0, 11 do
+		local a = math.rad((i - 3) * 11.25)
 		rings[i + 1] = {}
-		tones[i + 1] = dome:AddColor(Color3.fromRGB(132, 182, 172):Lerp(Color3.fromRGB(72, 134, 138), i / 8), 1)
+		tones[i + 1] =
+			dome:AddColor(Color3.fromRGB(118, 168, 160):Lerp(Color3.fromRGB(60, 118, 126), math.max(i - 3, 0) / 8), 1)
 		for k = 0, 31 do
 			local b = k / 32 * 2 * math.pi
 			rings[i + 1][k + 1] = dome:AddVertex(
@@ -231,7 +238,7 @@ do
 			)
 		end
 	end
-	for i = 1, 8 do
+	for i = 1, 11 do
 		for k = 1, 32 do
 			local m = k % 32 + 1
 			for _, t in { { i, k, i, m, i + 1, m }, { i, k, i + 1, m, i + 1, k } } do
@@ -273,6 +280,14 @@ for _, l in scene.lights do
 		Brightness = l.strong,
 		Shadows = false,
 	}, anchor(Vector3.new(l.at[1], l.at[2], l.at[3])))
+end
+for _, f in scene.fires do
+	fx("Fire", {
+		Size = math.min(f[4] * 1.5, 30),
+		Heat = 14,
+		Color = Color3.fromRGB(255, 142, 52),
+		SecondaryColor = Color3.fromRGB(120, 52, 30),
+	}, anchor(Vector3.new(f[1], f[2], f[3])))
 end
 local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
@@ -318,7 +333,8 @@ for _, sh in { { -60, -30, 24 }, { 66, 58, 22 }, { 0, -4, 30 }, { 30, -70, 18 },
 			Color = ColorSequence.new(Color3.fromRGB(255, 244, 206)),
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 0.965),
+				NumberSequenceKeypoint.new(0.3, 1),
+				NumberSequenceKeypoint.new(0.55, 0.965),
 				NumberSequenceKeypoint.new(0.8, 0.97),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
