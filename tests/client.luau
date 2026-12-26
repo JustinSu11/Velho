@@ -573,6 +573,8 @@ if PLAYERS == 2 then
 	wait(2)
 	assert(world.depth == 2, "one at the door isn't enough")
 	goOn({ b })
+	local clock = b.gui:FindFirstChild("Hud"):FindFirstChild("Top"):FindFirstChild("TextLabel").Text
+	assert(clock:find("Floor 3") and tonumber(clock:match("0:(%d+)")) <= 1, "the clock starts on arrival, not on the walk to the door: " .. clock)
 	assert(#world.players[-1].wands[1].cards == 5, "floor 2 pays a wand slot")
 
 	-- floor 3: a falls and nobody comes

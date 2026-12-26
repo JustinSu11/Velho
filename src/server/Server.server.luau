@@ -411,7 +411,7 @@ local function step(dt: number)
 	local t0 = os.clock()
 	local events = world:step(dt)
 	stepMs = math.max(stepMs, (os.clock() - t0) * 1000)
-	run.tower:step(dt) -- stops by itself once the floor is cleared
+	if not run.result then run.tower:step(dt) end -- walking to the door is free
 	if #events == 0 then return end
 	tell("events", events)
 	for _, e in events do

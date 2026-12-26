@@ -75,8 +75,7 @@ open RoomNoita.rbxl in Studio and press F5. Or download
 ## Where things are
 - src/shared: rules (Sim, Wand, Rooms, Enemies, Status,
   Projectiles, Combat, World, Tower, Phoenix, Config) and
-  what gets sent
-  to players (Sync, Snap)
+  what gets sent to players (Sync, Snap)
 - src/client: draws the game and sends input (init),
   Voxels, Hud, Fx, Creatures
 - src/server: runs the fight for up to 4 players. The
