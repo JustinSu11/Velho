@@ -61,6 +61,12 @@ end
 
 local HARD = { stone = true, rock = true, wood = true, planks = true, bark = true }
 local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0 }
+-- Neon draws brighter than its paint, so these pull it back until it stops clipping to white or yellow
+local DIM: { [string]: Color3 } = {
+	acid = Color3.new(0.6, 0.56, 0.45),
+	glow = Color3.new(0.6, 0.64, 0.66),
+	fire = Color3.new(0.85, 0.6, 0.5),
+}
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -96,7 +102,7 @@ for _, info in scene.parts do
 	end
 	local p = made:Clone()
 	p.Name = info.mesh
-	p.Color = Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
+	p.Color = DIM[mat] or Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
 	p.CanCollide = info.solid and HARD[mat] == true
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
