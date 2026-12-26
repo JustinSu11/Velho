@@ -88,7 +88,7 @@ For every Roblox game:
 
 ## Which skill for what
 
-The skills are in `.agents/skills/`. Read the one that fits before you start that kind of work. Where it differs from this file or the design doc, the skill loses. Never edit one here: Justin's agent copies them from Justin's account with `bash .agents/copy-skills.sh <folder with Justin's skills>`. If the folder isn't there yet, Justin hasn't decided whether to share them: work by this file.
+The skills are in `.agents/skills/`. Read the one that fits before you start that kind of work. Where it differs from this file or the design doc, the skill loses. Never edit one here: Justin's agent copies them from Justin's account with `bash .agents/copy-skills.sh <folder with Justin's skills>`.
 
 | Work | Skill |
 |---|---|
