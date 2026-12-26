@@ -5,3 +5,12 @@ RoomNoita.rbxl
 Floor1.rbxl
 maps/*/out/
 __pycache__/
+# Made by the checks and by cloud-setup.sh
+.cache/
+roblox.yml
+# Studio lock files, secrets and local settings
+*.rbxl.lock
+.env
+.env.*
+.claude/settings.local.json
+.DS_Store

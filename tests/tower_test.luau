@@ -30,7 +30,9 @@ end
 -- Inclusive thresholds, even with frame-sized steps. No penalties for slow runs.
 for _, case in { { 45, 2 }, { 45.001, 1 }, { 65, 1 }, { 65.001, 0 } } do
 	local attempt = Tower.new()
-	for _ = 1, 45 * 60 do attempt:step(1 / 60) end
+	for _ = 1, 45 * 60 do
+		attempt:step(1 / 60)
+	end
 	attempt:step(case[1] - 45)
 	local result = attempt:clear()
 	assert(result.seconds == case[1] and result.bonus == case[2])
@@ -51,7 +53,9 @@ for floor = 46, 50 do
 	local charge = ally.charge
 	assert(charge == math.min((floor - 45) * T.CHARGE_PER_CLEAR, T.MAX_CHARGE))
 	assert(group:clear(bodies) == result and ally.charge == charge)
-	if floor == 50 then assert(result.bonus == 2) end
+	if floor == 50 then
+		assert(result.bonus == 2)
+	end
 end
 assert(ally.checkpoint == 50 and veteran.checkpoint == 250)
 assert(out.checkpoint == 45 and out.charge == 0)
