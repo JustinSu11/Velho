@@ -143,7 +143,7 @@ def run(name, build):
     mode = sys.argv[1] if len(sys.argv) > 1 else "clay"; new(); views, air, grade = build(); EYES[:] = [v["eye"] for v in views.values()]; want = sys.argv[2:] or list(views); out = f"out/{name}"; os.makedirs(out, exist_ok=True)
     if mode == "clay": clay()
     else: air()
-    size, smp = {"clay": ((960, 540), 6), "color": ((1280, 720), 8), "final": ((2560, 1440), 14)}[mode]
+    size, smp = {"clay": ((960, 540), 6), "color": ((1280, 720), 8), "final": ((2560, 1440), 9)}[mode]
     for v in want:
         p = f"{out}/{'clay_' if mode == 'clay' else ''}{v}.png"; shot(p, size=size, samples=smp, **views[v])
         if mode != "clay": K.grade(p, **grade); print(v, K.style_check(p))
