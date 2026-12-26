@@ -9,7 +9,10 @@ From Velho:
 1. **A floor is designed from references, not from our earlier tries.** Collect stills of a few Sword Art Online floors of each type (safe zone, regular fight, boss, checkpoint), note what each type has in common, then make our own design in that spirit. Check: the references are linked next to the first picture.
 2. **Show one floor before building more.** Check: Justin said yes to it.
 3. **Test builds in Studio ourselves.** Never hand Justin a file with test steps. Check: the report says what was played, and where.
-4. **Fire stays deadly after a room is cleared.** That is a choice, not a bug.
+4. **Enemies are never part of a map.** No enemy statues or placeholders. The map only holds spawn points. Check: no enemy model in the map's build script.
+5. **Floors are grand.** Think of Solo Leveling's room with the giant statues: 200 studs or more across, with walls and one landmark that tower over the player. Check: the greybox numbers.
+6. **A map is judged from Roblox screenshots by an agent that didn't build it.** It scores the pictures beside reference games and never hears earlier scores. Fix the causes and repeat until the average is 6 or after 5 rounds. Check: the scores of each round are in the report.
+7. **Fire stays deadly after a room is cleared.** That is a choice, not a bug.
 
 These came along from their last game:
 

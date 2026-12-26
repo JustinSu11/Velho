@@ -2,8 +2,10 @@
 
 A fight floor for the Corrupted Forest, "Timber towers" layout. Not in the game yet.
 
-Rangers raised four watchtowers round an old stone well to burn the blight back. Three are down and
-the lamps have gone out one by one. Only the last tower still has its fire, and under it is the way on.
+Six stone wardens, each 74 to 84 studs tall, were carved to hold the fires that kept the blight out. Four fires
+have gone out. The two beside the last ranger tower still burn, and under that tower is the way on.
+The floor is one open area of 224 x 212 studs. Warm light marks the way on, blue light the gate home.
+The wardens are scenery. They never move.
 
 - `layout.py`: the greybox in numbers. `python3 layout.py` prints routes, slopes, sight lines and empty spots.
 - `solid.py`: simple shapes with slanted edges. `build.py`: every piece, where it stands, and the export to `out/`.
