@@ -47,6 +47,7 @@ spawnPoint.Parent = workspace
 -- materials) and where they are now (aim, clicks, arrived, choices, menu, ...).
 --   late      joined after this set of five floors began, so its boss earns no checkpoint
 --   deciding  hasn't answered "Keep climbing or return" yet
+--   earned    was in this floor's fight when it was cleared, so its loot is theirs
 --   home      chose to return, and hasn't pressed "Climb again" yet
 local people = {}
 local run: any = nil -- the climb everyone here shares, or nil while nobody plays
@@ -98,6 +99,16 @@ local function count(state: string): number
 	return n
 end
 
+-- Someone waiting to be revived, if anyone is.
+local function whoIsDown(): number?
+	for _, b in run.world.order do
+		if b.state == "down" then
+			return b.id
+		end
+	end
+	return nil
+end
+
 local function roomInfo(player: Player)
 	local world, kinds, elites = run.world, {}, {}
 	for i, e in world.enemies do
@@ -135,7 +146,7 @@ local function enterFloor()
 		if p.choices then
 			table.insert(p.bag, p.choices[1])
 		end -- never picked, so keep the first
-		p.arrived, p.choices, p.menu, p.deciding = false, nil, false, false
+		p.arrived, p.choices, p.menu, p.deciding, p.earned = false, nil, false, false, false
 		local b = old and old.players[player.UserId]
 		if not mayClimb(player, p) then
 			b = sitOut(b or freshBody(p))
@@ -236,25 +247,26 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- ---------- after a fight ----------
--- The moment the last enemy falls: stop the clock and save checkpoints.
+-- The moment the last enemy falls: stop the clock, note who earned the loot and save checkpoints.
 local function floorCleared()
 	run.clearedAt = os.clock()
 	run.climbers = count("up") + count("down")
 	run.result = run.tower:clear(run.world.players)
 	for player, p in people do
-		local b = bodyOf(player)
-		if run.tower.room.boss and b.state ~= "out" and not p.late then
+		p.earned = bodyOf(player).state ~= "out"
+		if run.tower.room.boss and p.earned and not p.late then
 			p.checkpoint = math.max(p.checkpoint, run.result.floor)
 		end
 	end
 end
 
--- Once everyone who was down is back up or out, everyone still standing gets their own loot.
+-- Once everyone who was down is back up or out, everyone still standing
+-- who was in the fight gets their own loot.
 local function giveLoot()
 	local room, result = run.tower.room, run.result
 	for player, p in people do
 		local b = bodyOf(player)
-		if b.state ~= "up" then
+		if b.state ~= "up" or not p.earned then
 			continue
 		end
 		p.menu = true
@@ -398,8 +410,12 @@ function Net.onAct(player: Player, what: string, a: any, b: any)
 			p.choices = nil
 		end
 	elseif what == "edit" then
-		if run.door and world.players[player.UserId].state == "up" then
+		-- A menu stops the room, and with it the time left to revive someone.
+		local down = whoIsDown()
+		if run.door and not down and world.players[player.UserId].state == "up" then
 			p.menu = true
+		else
+			toRoom:FireClient(player, "noEdit", down)
 		end
 	elseif what == "gear" then
 		if not p.choices then
@@ -538,7 +554,7 @@ RunService.Heartbeat:Connect(function(dt)
 	if run.clearedAt and not run.over then
 		if run.door then
 			checkDoor()
-		elseif os.clock() - run.clearedAt > 1.2 and count("down") == 0 then
+		elseif os.clock() - run.clearedAt > 1.2 and not whoIsDown() then
 			giveLoot()
 		end
 	end

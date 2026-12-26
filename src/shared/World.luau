@@ -231,19 +231,16 @@ local function rescues(self)
 end
 
 local function stepPhoenix(self, dt: number, reviving)
-	local down, by = {}, {}
+	local down = {}
 	for _, b in self.order do
 		if b.state == "down" then
 			table.insert(down, b)
 		end
 	end
-	Phoenix.step(self.players, reviving, dt)
-	for helper, id in reviving do
-		by[id] = by[id] or helper
-	end
+	local revived = Phoenix.step(self.players, reviving, dt)
 	for _, b in down do
 		if b.state == "up" then
-			emit(self, { type = "revive", id = b.id, by = by[b.id] })
+			emit(self, { type = "revive", id = b.id, by = revived[b] })
 		elseif b.state == "out" then
 			emit(self, { type = "out", id = b.id })
 		end

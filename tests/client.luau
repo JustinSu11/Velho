@@ -922,12 +922,50 @@ if PLAYERS == 2 then
 	killAll()
 	wait(3)
 	assert(world.cleared and #menu(b) == 0, "no loot while someone is down")
+	local newcomer = join(-30)
+	newcomer.idle = true
+	local looted = false
+	newcomer.remotes.Room.OnClientEvent:Connect(function(what)
+		looted = looted or what == "loot"
+	end)
+	wait(1)
+	assert(world.players[-30].state == "up" and world.players[-1].state == "down", "a friend joins after the fight")
 	key(b, "Use")
 	wait(4)
 	key(b, "Use", "End")
 	assert(world.players[-1].charge == 10, "a revive costs 10 of the 20 charge this floor gave")
 	finishMenu(a)
 	finishMenu(b)
+	assert(not looted and #menu(newcomer) == 0, "no loot, bonus or best time for a fight you missed")
+	leave(newcomer)
+
+	-- nobody's wands may stop the clock of a rescue
+	local function rescueRuns(why: string)
+		local left = world.players[-1].downLeft
+		wait(1)
+		assert(world.players[-1].downLeft < left - 0.9, why)
+		assert(#menu(b) == 0 and b.hum.WalkSpeed > 0, "and b can go and help")
+	end
+	put(b, 25, 20)
+	wait(0.5)
+	world.players[-1].hp = 0
+	key(b, "Use") -- before b's screen can know that a is down
+	key(b, "Use", "End")
+	assert(#menu(b) > 0, "the wands open")
+	wait(0.5)
+	rescueRuns("they close again when the server says no")
+	key(b, "Use")
+	key(b, "Use", "End")
+	assert(#menu(b) == 0, "the wands don't open while a teammate is down")
+	b.remotes.Act:FireServer("edit")
+	wait(0.2)
+	rescueRuns("a device that asks anyway doesn't stop the clock")
+	put(b, 27, 6)
+	wait(0.5)
+	key(b, "Use")
+	wait(3.5)
+	key(b, "Use", "End")
+	assert(world.players[-1].state == "up", "a is back up")
 
 	-- changing a wand: the last card of the first wand is empty, so move a card there
 	local before = cards(-1)

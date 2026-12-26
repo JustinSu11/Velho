@@ -188,6 +188,26 @@ do -- the end of a fight, and the next room
 	)
 	ok(a.oil == 0 and not a.held and a.z == 5, "stains don't, and you start at the entrance")
 end
+do -- a second helper joins in: the one who started gets the credit, whoever that is
+	for _, first in { 2, 3 } do
+		local w, a = arena({ 1, 2, 3 }, { { "Grunt", 45, 45 } })
+		w.enemies[1].def = table.clone(w.enemies[1].def)
+		w.enemies[1].def.speed = 0
+		stand(w, 1, 10, 10)
+		stand(w, 2, 10, 14)
+		stand(w, 3, 14, 10)
+		a.hp = 0
+		run(w, 0.1)
+		w.players[first].reviving = 1
+		run(w, 1)
+		w.players[5 - first].reviving = 1
+		local seen = run(w, 2.2)
+		ok(
+			count(seen.revive) == 1 and seen.revive[1].by == first,
+			`helper {first} did the whole revive, so they get the credit`
+		)
+	end
+end
 do -- reviving a teammate by hand
 	local w, a, b = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
 	w.enemies[1].def = table.clone(w.enemies[1].def)

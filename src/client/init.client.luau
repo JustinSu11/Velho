@@ -215,17 +215,26 @@ local function editWands(after: (() -> ())?)
 	end)
 end
 
+-- Closes the wand screen from outside, keeping what you had so far.
+local function stopEditing()
+	S.editing = false
+	sendGear()
+	for _, w in S.wands do
+		w.pointer = 1
+	end
+end
+
+local function reviveFirst(id: number)
+	Hud.hint("Get " .. nameOf(id) .. " up before you change your wands.")
+end
+
 -- ---------- messages from the server ----------
 local on = {}
 
 function on.room(info, cells: buffer)
 	local first = S.sim == nil
-	if S.editing then -- the group moved on while you were editing, so keep what you had so far
-		S.editing = false
-		sendGear()
-		for _, w in S.wands do
-			w.pointer = 1
-		end
+	if S.editing then -- the group moved on while you were editing
+		stopEditing()
 	else
 		S.wands, S.bag = info.wands, info.bag
 	end
@@ -370,6 +379,18 @@ end
 function on.gear(wands, bag)
 	S.wands, S.bag = wands, bag
 	Hud.wand(S.wands, S.active)
+end
+
+-- Someone went down just before you opened your wands.
+function on.noEdit(down: number?)
+	if not S.editing then
+		return
+	end
+	stopEditing()
+	backToPlay()
+	if down and down ~= player.UserId then
+		reviveFirst(down)
+	end
 end
 
 -- Clear time, then a spell if there is one, then your wands, then the checkpoint.
@@ -807,6 +828,12 @@ ContextActionService:SetPosition("Swap", UDim2.new(1, -170, 1, -160))
 ContextActionService:BindAction("Use", function(_, state)
 	S.using = state == Enum.UserInputState.Begin
 	if S.using and S.mode == "play" and S.body.up and not S.near and S.door then
+		for id, b in S.mates do
+			if not b.up and not b.out then -- the menu would stop the time you have to reach them
+				reviveFirst(id)
+				return Enum.ContextActionResult.Pass
+			end
+		end
 		act:FireServer("edit")
 		editWands()
 	end

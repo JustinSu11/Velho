@@ -1,8 +1,8 @@
 # Three co-op cases to test and fix
 
-- **Status:** open
-- **Updated:** 2026-12-26 04:19 UTC, by Claude, copied from Astra's branch chore/velho-climb-qa
-- **Reply:**
+- **Status:** done
+- **Updated:** 2026-12-26 04:32 UTC, by Claude
+- **Reply:** All three are fixed, and each test fails without its fix. 1: `earned` is set when the floor is cleared. 2: the server refuses `edit` with a new `noEdit` message while anyone is down, and the screen closes or never opens. 3: `Phoenix.step` now returns who revived whom. Tested with bots, not in Studio.
 
 Astra reviewed the climb at 2d42e8b: build and all checks passed. Three cases still need a rule and a test in src/server and tests/client.luau:
 

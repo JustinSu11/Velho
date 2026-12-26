@@ -16,10 +16,11 @@ end
 -- Pass world.players and a server-validated map of helper id -> target id.
 -- Step even on a wipe, before leaving the room. Only an uninterrupted
 -- rescue by the same player counts. Two helpers cannot speed it up.
+-- Returns who got back up: body -> id of the helper who did it.
 function Phoenix.step(bodies, reviving, dt: number)
 	assert(dt >= 0 and dt < math.huge, "invalid Phoenix timestep")
 	local standing = false
-	local helpers = {}
+	local helpers, revived = {}, {}
 	for id, helper in bodies do
 		if helper.state == "up" and helper.hp > 0 then
 			standing = true
@@ -48,6 +49,7 @@ function Phoenix.step(bodies, reviving, dt: number)
 		if body.reviveSeconds + EPS >= rules.REVIVE_SECONDS then
 			body.state, body.hp = "up", body.maxHp * rules.REVIVE_HEALTH
 			body.charge = math.max(0, (body.charge or 0) - rules.CHARGE_LOSS)
+			revived[body] = helper
 		elseif not standing or body.downLeft <= EPS then
 			body.state, body.hp = "out", 0
 		else
@@ -55,6 +57,7 @@ function Phoenix.step(bodies, reviving, dt: number)
 		end
 		body.downLeft, body.reviveBy, body.reviveSeconds = nil, nil, 0
 	end
+	return revived
 end
 
 -- Call for each "out" player, never on the shared tower. Return a fresh

@@ -6,6 +6,7 @@
 --     "loot"   info            floor cleared: time, bonus, best, spells to pick from (choices)
 --                              and the checkpoint you can return from, if any
 --     "gear"   wands, bag      the server's version of your wands
+--     "noEdit" down            your wands can't open now, because this player is down (or nil)
 --     "door"   next            { floor, kind, reward } behind the door
 --     "atDoor" here, needed    how many players stand at it
 --     "home"   floor           you returned, and would start on this floor
