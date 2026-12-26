@@ -1,3 +1,4 @@
+--!nonstrict
 -- Moves spells through the room and reports what they hit.
 local Sim = require(script.Parent.Sim)
 local Wand = require(script.Parent.Wand)
@@ -7,8 +8,17 @@ local Projectiles = {}
 function Projectiles.new(shot, fromPlayer: boolean, x, y, z, dx, dy, dz, speed: number?)
 	local v = speed or Wand.Cards[shot.card].speed
 	return {
-		shot = shot, fromPlayer = fromPlayer, x = x, y = y, z = z,
-		vx = dx * v, vy = dy * v, vz = dz * v, age = 0, bounce = shot.bounce, dead = false,
+		shot = shot,
+		fromPlayer = fromPlayer,
+		x = x,
+		y = y,
+		z = z,
+		vx = dx * v,
+		vy = dy * v,
+		vz = dz * v,
+		age = 0,
+		bounce = shot.bounce,
+		dead = false,
 	}
 end
 
@@ -32,7 +42,10 @@ function Projectiles.step(list, sim, bodies, dt: number, onHit)
 			local nx, ny, nz = p.x + p.vx * sdt, p.y + p.vy * sdt, p.z + p.vz * sdt
 			local body = nil
 			for _, b in bodies do
-				if b.isPlayer ~= p.fromPlayer and hits(b, nx, ny, nz) then body = b; break end
+				if b.isPlayer ~= p.fromPlayer and hits(b, nx, ny, nz) then
+					body = b
+					break
+				end
 			end
 			local m = sim:get(nx, ny, nz)
 			local splash = card.hot and (m == Sim.OIL or (m == Sim.WATER and card.ignite))
@@ -41,9 +54,15 @@ function Projectiles.step(list, sim, bodies, dt: number, onHit)
 			elseif sim:solid(nx, ny, nz) then
 				if p.bounce > 0 then
 					p.bounce -= 1
-					if sim:solid(nx, p.y, p.z) then p.vx = -p.vx * 0.9 end
-					if sim:solid(p.x, ny, p.z) then p.vy = -p.vy * 0.8 end
-					if sim:solid(p.x, p.y, nz) then p.vz = -p.vz * 0.9 end
+					if sim:solid(nx, p.y, p.z) then
+						p.vx = -p.vx * 0.9
+					end
+					if sim:solid(p.x, ny, p.z) then
+						p.vy = -p.vy * 0.8
+					end
+					if sim:solid(p.x, p.y, nz) then
+						p.vz = -p.vz * 0.9
+					end
 					nx, ny, nz = p.x, p.y, p.z
 				else
 					p.dead = true
@@ -56,8 +75,12 @@ function Projectiles.step(list, sim, bodies, dt: number, onHit)
 			end
 			p.x, p.y, p.z = nx, ny, nz
 		end
-		if p.age > 5 then p.dead = true end
-		if p.dead then table.remove(list, k) end
+		if p.age > 5 then
+			p.dead = true
+		end
+		if p.dead then
+			table.remove(list, k)
+		end
 	end
 end
 

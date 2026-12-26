@@ -1,3 +1,4 @@
+--!nonstrict
 --!native
 --!optimize 2
 -- Keeps every player's copy of a room the same as the server's by sending only
@@ -27,7 +28,9 @@ local out = buffer.create(1024) -- reused between calls, grows when needed
 -- Writes every cell where grid differs from seen, and copies it into seen.
 local function pack(grid: buffer, seen: buffer, n: number, whole: number): buffer?
 	local need = 2 * n + 8 -- worst case: every cell is its own run
-	if buffer.len(out) < need then out = buffer.create(need) end
+	if buffer.len(out) < need then
+		out = buffer.create(need)
+	end
 	local o = out
 	w8(o, 0, whole)
 	local at, last, i = 1, 0, 0 -- last: the first cell after the previous run
@@ -43,7 +46,9 @@ local function pack(grid: buffer, seen: buffer, n: number, whole: number): buffe
 			continue
 		end
 		local stop = i + 1
-		while stop < n and stop - i < MAX_RUN and r8(grid, stop) == m and r8(seen, stop) ~= m do stop += 1 end
+		while stop < n and stop - i < MAX_RUN and r8(grid, stop) == m and r8(seen, stop) ~= m do
+			stop += 1
+		end
 		local gap = i - last
 		while gap >= 128 do
 			w8(o, at, gap % 128 + 128)
@@ -56,7 +61,9 @@ local function pack(grid: buffer, seen: buffer, n: number, whole: number): buffe
 		buffer.fill(seen, i, m, stop - i)
 		i, last = stop, stop
 	end
-	if at == 1 and whole == 0 then return nil end
+	if at == 1 and whole == 0 then
+		return nil
+	end
 	local data = buffer.create(at)
 	buffer.copy(data, 0, o, 0, at)
 	return data

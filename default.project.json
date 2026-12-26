@@ -4,7 +4,7 @@
     "$className": "DataModel",
     "Workspace": { "$properties": { "StreamingEnabled": false } },
     "ReplicatedStorage": { "Game": { "$path": "src/shared" } },
-    "ServerScriptService": { "Server": { "$path": "src/server/Server.server.luau" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
     "StarterPlayer": {
       "$properties": { "CameraMode": "LockFirstPerson" },
       "StarterPlayerScripts": { "Main": { "$path": "src/client" } }

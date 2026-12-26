@@ -1,14 +1,17 @@
 name: CI
 # Checks run on every pull request and every push to dev or main.
+# A ready pull request into dev merges itself once they pass. Drafts wait.
 # To publish to Roblox: Actions > CI > Run workflow, on main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [dev, main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   # A new push cancels the older check of the same branch, but never a publish.
@@ -20,6 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Only dev may go into main
+        if: github.base_ref == 'main' && github.head_ref != 'dev'
+        run: |
+          echo "::error::Pull requests into main must come from dev. Change this one's base branch to dev."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -27,17 +35,56 @@ jobs:
         with:
           version: v1.2.0
           cache: true
-      - run: lune run check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Run the checks
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=""
+          if [ -n "$PR" ]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | (.filename, .previous_filename) | values')
+          fi
+          if [ -n "$files" ] && ! grep -qvE '^docs/|^\.agents/|^[^/]+\.md$' <<<"$files"; then
+            lune run check docs
+          else
+            lune run check
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.run.outputs.built == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Velho
           path: build/Velho.rbxl
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.run.outputs.built == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Floor1
           path: build/Floor1.rbxl
           if-no-files-found: error
+
+  merge:
+    name: merge
+    needs: check
+    # Ready PRs into dev merge once the check passes. Drafts wait. Nothing merges into main by itself.
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash and merge the commit that was checked
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

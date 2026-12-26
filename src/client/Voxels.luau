@@ -1,3 +1,4 @@
+--!nonstrict
 --!native
 --!optimize 2
 -- Draws the material grid. Each 8x8x8 chunk is turned into as few boxes as
@@ -20,15 +21,23 @@ local PARKED = CFrame.new(0, 3000, 0)
 local C = Sim.CHUNK
 
 function Voxels.new(parent: Instance)
-	return setmetatable({ parent = parent, pool = {}, chunks = {}, cursor = 0, visible = 0, seen = buffer.create(C * C * C) }, Voxels)
+	return setmetatable(
+		{ parent = parent, pool = {}, chunks = {}, cursor = 0, visible = 0, seen = buffer.create(C * C * C) },
+		Voxels
+	)
 end
 
 local function take(self, m: number): Part
 	local pool = self.pool[m]
-	if not pool then pool = {}; self.pool[m] = pool end
+	if not pool then
+		pool = {}
+		self.pool[m] = pool
+	end
 	self.visible += 1
 	local part = table.remove(pool)
-	if part then return part end
+	if part then
+		return part
+	end
 	local look = LOOK[m]
 	part = Instance.new("Part")
 	part.Anchored = true
@@ -47,7 +56,9 @@ end
 
 local function clearChunk(self, key: number)
 	local boxes = self.chunks[key]
-	if not boxes then return end
+	if not boxes then
+		return
+	end
 	for _, b in boxes do
 		b.part.CFrame = PARKED
 		table.insert(self.pool[b.m], b.part)
@@ -58,7 +69,9 @@ end
 
 -- Start drawing a new room.
 function Voxels:load(sim)
-	for key in table.clone(self.chunks) do clearChunk(self, key) end
+	for key in table.clone(self.chunks) do
+		clearChunk(self, key)
+	end
 	buffer.fill(sim.dirty, 0, 1)
 	self:flush(sim, math.huge)
 end
@@ -82,25 +95,45 @@ local function buildChunk(self, sim, key: number)
 								and buffer.readu8(grid, base + dx + dz * SZ + dy * SY) == m
 						end
 						local w, d, h = 1, 1, 1
-						while x + w < ex and free(w, 0, 0) do w += 1 end
+						while x + w < ex and free(w, 0, 0) do
+							w += 1
+						end
 						while z + d < ez do
 							local whole = true
-							for dx = 0, w - 1 do if not free(dx, 0, d) then whole = false; break end end
-							if not whole then break end
+							for dx = 0, w - 1 do
+								if not free(dx, 0, d) then
+									whole = false
+									break
+								end
+							end
+							if not whole then
+								break
+							end
 							d += 1
 						end
 						while y + h < ey do
 							local whole = true
 							for dz = 0, d - 1 do
-								for dx = 0, w - 1 do if not free(dx, h, dz) then whole = false; break end end
-								if not whole then break end
+								for dx = 0, w - 1 do
+									if not free(dx, h, dz) then
+										whole = false
+										break
+									end
+								end
+								if not whole then
+									break
+								end
 							end
-							if not whole then break end
+							if not whole then
+								break
+							end
 							h += 1
 						end
 						for dy = 0, h - 1 do
 							for dz = 0, d - 1 do
-								for dx = 0, w - 1 do buffer.writeu8(seen, x + dx + (z + dz) * C + (y + dy) * C * C, 1) end
+								for dx = 0, w - 1 do
+									buffer.writeu8(seen, x + dx + (z + dz) * C + (y + dy) * C * C, 1)
+								end
 							end
 						end
 						table.insert(want, { m = m, x = ox + x, y = oy + y, z = oz + z, w = w, h = h, d = d })
@@ -113,7 +146,9 @@ local function buildChunk(self, sim, key: number)
 	-- Keep boxes that did not change; reuse the rest.
 	local old, kept = self.chunks[key] or {}, {}
 	local byId = {}
-	for _, b in old do byId[b.id] = b end
+	for _, b in old do
+		byId[b.id] = b
+	end
 	local todo = {}
 	for _, n in want do
 		local id = n.m .. "," .. n.x .. "," .. n.y .. "," .. n.z .. "," .. n.w .. "," .. n.h .. "," .. n.d
@@ -151,7 +186,9 @@ function Voxels:flush(sim, limit: number?)
 			buffer.writeu8(sim.dirty, key, 0)
 			buildChunk(self, sim, key)
 			left -= 1
-			if left <= 0 then break end
+			if left <= 0 then
+				break
+			end
 		end
 	end
 end

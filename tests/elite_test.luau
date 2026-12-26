@@ -33,14 +33,19 @@ local function firstShot(depth)
 	world.sim = Sim.new(Config.ROOM_X, Config.ROOM_Y, Config.ROOM_Z)
 	local e
 	for _, foe in world.enemies do
-		if foe.kind == "Spitter" then e = foe; break end
+		if foe.kind == "Spitter" then
+			e = foe
+			break
+		end
 	end
 	world.enemies = { e }
 	e.x, e.z, e.cool = 25, 21, 0
 	local player = world:addPlayer(1)
 	for _ = 1, 60 do
 		world:step(dt)
-		if world.lastShot > 0 then break end
+		if world.lastShot > 0 then
+			break
+		end
 	end
 	assert(world.lastShot == 1)
 	return world, e, player
@@ -69,10 +74,14 @@ assert(hit and w.lastShot == 2 and #elite.marks == 0 and p.hp == p.maxHp, "dodge
 local canceled, attacker = firstShot(2)
 canceled:addPlayer(2)
 canceled:removePlayer(1)
-for _ = 1, 90 do canceled:step(dt) end
+for _ = 1, 90 do
+	canceled:step(dt)
+end
 assert(canceled.lastShot == 1 and #attacker.marks == 0, "no transfer to another player")
 
 local normal = firstShot(3)
-for _ = 1, 120 do normal:step(dt) end
+for _ = 1, 120 do
+	normal:step(dt)
+end
 assert(normal.lastShot == 1, "ordinary Spitters fire once")
 print("Elite waves, Brute health, warning, dodge and cancellation passed")

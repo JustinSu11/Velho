@@ -1,3 +1,4 @@
+--!nonstrict
 -- One shared clock and route, with personal charge and checkpoints.
 local Config = require(script.Parent.Config)
 local Rooms = require(script.Parent.Rooms)
@@ -8,10 +9,14 @@ local Tower = {}
 Tower.__index = Tower
 
 local function layout(depth, previous)
-	if depth == LENGTH then return "Arena" end
+	if depth == LENGTH then
+		return "Arena"
+	end
 	local choices = table.clone(Rooms.Choices)
 	local last = table.find(choices, previous)
-	if last and #choices > 1 then table.remove(choices, last) end
+	if last and #choices > 1 then
+		table.remove(choices, last)
+	end
 	return choices[math.random(#choices)]
 end
 
@@ -25,29 +30,40 @@ end
 
 -- Safe to call at startup or on a retry of the same room request.
 function Tower:next()
-	if self.room and not self.result then return self.room end
+	if self.room and not self.result then
+		return self.room
+	end
 	self.floor += 1
 	self.seconds, self.result = 0, nil
 	local depth = (self.floor - 1) % LENGTH + 1
 	self.room = table.freeze({
-		floor = self.floor, depth = depth, kind = layout(depth, self.room and self.room.kind),
-		elite = T.ELITE_FLOORS[depth] == true, boss = depth == LENGTH,
+		floor = self.floor,
+		depth = depth,
+		kind = layout(depth, self.room and self.room.kind),
+		elite = T.ELITE_FLOORS[depth] == true,
+		boss = depth == LENGTH,
 	})
 	return self.room
 end
 
 -- The server steps only during play, including revives. Never charge menu or loading time.
 function Tower:step(dt: number)
-	if not self.result and dt > 0 then self.seconds += dt end
+	if not self.result and dt > 0 then
+		self.seconds += dt
+	end
 	return self.seconds
 end
 
 -- Pass eligible players by ID or in a list. The caller pays the base drop plus
 -- the shared bonus. Repeated calls return the original result without granting charge again.
 function Tower:clear(eligible)
-	if self.result then return self.result end
+	if self.result then
+		return self.result
+	end
 	local previous = self.checkpoint
-	if self.room.boss then self.checkpoint = self.floor end
+	if self.room.boss then
+		self.checkpoint = self.floor
+	end
 	for _, body in eligible or {} do
 		if body.state ~= "out" then
 			body.charge = math.min(T.MAX_CHARGE, (body.charge or 0) + T.CHARGE_PER_CLEAR)
@@ -62,7 +78,10 @@ function Tower:clear(eligible)
 	local times = T.BONUS_SECONDS[self.room.depth]
 	local bonus = if seconds <= times[1] then 2 elseif seconds <= times[2] then 1 else 0
 	self.result = table.freeze({
-		floor = self.floor, seconds = seconds, bonus = bonus, checkpoint = self.checkpoint,
+		floor = self.floor,
+		seconds = seconds,
+		bonus = bonus,
+		checkpoint = self.checkpoint,
 	})
 	return self.result
 end

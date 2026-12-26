@@ -1,24 +1,61 @@
+--!nonstrict
 -- Every number worth tuning lives here.
 return {
-	ROOM_X = 48, ROOM_Y = 18, ROOM_Z = 48, -- inside size, in studs (1 cell = 1 stud)
+	ROOM_X = 48,
+	ROOM_Y = 18,
+	ROOM_Z = 48, -- inside size, in studs (1 cell = 1 stud)
 	ROOMS_PER_RUN = 5,
 	SIM_HZ = 20, -- material updates per second
 	CHUNKS_PER_FRAME = 24, -- how many 8x8x8 chunks may redraw each frame
 
 	PLAYER_HP = 100,
 	WALK_SPEED = 18,
-	HOVER_SPEED = 19, HOVER_SECONDS = 1.6, HOVER_REFILL = 1.0,
-	MANA = 100, MANA_REGEN = 34,
-	CAST_DELAY = 0.17, RELOAD = 0.45,
+	HOVER_SPEED = 19,
+	HOVER_SECONDS = 1.6,
+	HOVER_REFILL = 1.0,
+	MANA = 100,
+	MANA_REGEN = 34,
+	CAST_DELAY = 0.17,
+	RELOAD = 0.45,
 	SCREEN_SHAKE = true,
 
 	ENEMIES = {
-		Grunt = { hp = 40, speed = 10, r = 1, h = 4, melee = 10, reach = 3.2, windup = 0.35, cooldown = 1.0, color = Color3.fromRGB(150, 70, 70) },
-		Spitter = {
-			hp = 32, speed = 7, r = 1, h = 4, shoot = 2.6, keep = 16, windup = 0.45, color = Color3.fromRGB(90, 140, 70),
-			secondWindup = 0.7, flight = 0.75, markRadius = 1.2,
+		Grunt = {
+			hp = 40,
+			speed = 10,
+			r = 1,
+			h = 4,
+			melee = 10,
+			reach = 3.2,
+			windup = 0.35,
+			cooldown = 1.0,
+			color = Color3.fromRGB(150, 70, 70),
 		},
-		Brute = { hp = 420, speed = 8, r = 2, h = 7, melee = 24, reach = 5, windup = 0.6, cooldown = 1.6, smash = true, color = Color3.fromRGB(110, 70, 140) },
+		Spitter = {
+			hp = 32,
+			speed = 7,
+			r = 1,
+			h = 4,
+			shoot = 2.6,
+			keep = 16,
+			windup = 0.45,
+			color = Color3.fromRGB(90, 140, 70),
+			secondWindup = 0.7,
+			flight = 0.75,
+			markRadius = 1.2,
+		},
+		Brute = {
+			hp = 420,
+			speed = 8,
+			r = 2,
+			h = 7,
+			melee = 24,
+			reach = 5,
+			windup = 0.6,
+			cooldown = 1.6,
+			smash = true,
+			color = Color3.fromRGB(110, 70, 140),
+		},
 	},
 	WAVES = { -- which enemies each room holds
 		{ Grunt = 3 },
