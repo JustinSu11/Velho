@@ -26,6 +26,8 @@ https://claude.ai/artifact/9NtS2Ep4CqApwqsWRpE7ZT
     pip install bpy
     python build.py sanctuary|fight|boss|checkpoint clay|color|final
 
+`detail.py` holds the close-up layer: worn edges, cracks,
+rivets, cut stones, glass, wizards and crystals.
 Pictures and the .blend land in `out/` (not in git).
 
 ## Checked and not checked
