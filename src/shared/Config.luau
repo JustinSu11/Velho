@@ -34,8 +34,7 @@ return {
 		CELLS_HZ = 10, -- changed cells, sent this many times a second
 		INPUT_HZ = 30, -- where each player aims, sent this many times a second
 		LOAD_SECONDS = 5, -- the longest a room waits for a slow device
-		DOOR_SECONDS = 30, -- the longest one player at a door waits for the other
-		CLEAR_REVIVE = 0.35, -- health a downed player gets back once the room is cleared
+		DOOR_SECONDS = 30, -- the longest one player at the door waits for the others
 	},
 
 	TOWER = {
@@ -45,11 +44,14 @@ return {
 		CHARGE_PER_CLEAR = 20,
 		MAX_CHARGE = 100,
 		MAX_CAST_SPEED_BONUS = 0.25,
+		REWARDS = { "Spell", "Slot", "Spell", "Heal", "Spell" }, -- what everyone gets, by floor within each climb
+		MAX_SLOTS = 8, -- a wand this long gets a spell instead of another slot
 	},
 
 	PHOENIX = {
 		DOWN_SECONDS = 10,
 		REVIVE_SECONDS = 3,
+		REVIVE_REACH = 7, -- how close the helper has to stay, in studs
 		REVIVE_HEALTH = 0.35, -- fraction of maximum health
 		CHARGE_LOSS = 10, -- points spent by the revived player
 	},

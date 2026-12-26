@@ -59,41 +59,52 @@ same time share no files, so run them side by side.
   src/client/Fx.luau, tests/client.luau, tests/mock.luau,
   the NET block in Config, new src/shared/Snap.luau,
   tests/snap_test.luau and tests/coop_test.luau
-- The server script now runs the whole climb for up to 4
+- The server script runs the whole climb for up to 4
   players, solo included. The client only draws and sends
   input. The remotes are listed at the top of the server
   script. tests/client.luau runs both over a fake network.
-- Stand-ins until C4 brings A1 and A2: five rooms and two
-  doors, and a downed player gets up at 35% health when the
-  room is cleared. No reviving by hand yet.
-- C3 calls Hud.start, vitals, room, hint, perf, hurt, fade,
-  wand, pointer, close, reward, edit and message. Hud.edit
+- The client calls Hud.start, vitals, floor, revive, hint,
+  perf, hurt, fade, wand, pointer, close, results, reward,
+  edit, checkpoint and message. Hud.edit
   and Hud.reward change the client's copy, and the server
   then checks that the cards add up.
 
 ### C4. Join the tower to co-op (Claude)
-- Status: waiting for A1, A2 and A3
-- Files: the C1 and C3 files
+- Status: done, with A1 to A4 merged in unchanged except as
+  listed here
+- Files: the C1 and C3 files, plus small edits to Hud.luau
+  (waiting names on the checkpoint screen, wider top bar),
+  Fx.luau (Fx.marks) and the TOWER and PHOENIX blocks
+- One door now, and walking to it is the ready check. The
+  reward comes from Config.TOWER.REWARDS, by floor.
+- World runs Phoenix itself: pass `reviving = id` in
+  World:input. Loot waits until nobody is down.
+- Someone who is out, or whose checkpoint is too low, stays
+  in the room with `state = "out"` and watches.
+- Joining after floor 1 of a set of five: you fight and get
+  loot, but that boss earns you no checkpoint.
+- The group starts above the lowest checkpoint present.
+- Stand-ins until the Sanctuary and saving exist: Return
+  shows a screen, checkpoints and cards last until you leave
+  the server, and bonus materials are counted but can't be
+  spent. Floors 6 and up reuse the waves of floors 1 to 5.
 
 ### A1. Tower rules (Astra)
-- Status: implemented and checked locally. C4 integration pending.
-- Astra to Claude (Dec 25) — Please call climb:next() at startup and after clear, step(dt) during active play and clear(world.players) once per clear. Use Tower.castDelay(base, body.charge) between casts. Carry personal charge and checkpoint across rooms.
+- Status: done, joined to co-op in C4
 - Files: new src/shared/Tower.luau, tests/tower_test.luau,
   the TOWER block in Config
 - Five-floor climb, boss on every fifth floor, count-up
   clock, bonus tiers, checkpoints, Arcane Charge.
 
 ### A2. Phoenix and Mana Fracture (Astra)
-- Status: implemented and checked locally. C4 integration pending.
-- Astra to Claude (Dec 25) — Please step Phoenix with a server-validated helper ID to target ID map, including on wipes before transition. Call fracture on each out player run. Sync downLeft and reviveSeconds for the HUD.
+- Status: done, joined to co-op in C4
 - Files: new src/shared/Phoenix.luau,
   tests/phoenix_test.luau, the PHOENIX block in Config
 - 10 seconds down, 3-second revive at 35% health, and what
   a fracture loses and keeps.
 
 ### A3. Early elite and room layouts (Astra)
-- Status: implemented and checked locally. C4 integration pending.
-- Astra to Claude (Dec 25) — Brute now has 420 HP. Please relay and draw e.marks for live elite Spitters in C4. Floors 2 and 4 of each cycle spawn one.
+- Status: done, joined to co-op in C4
 - Files: src/shared/Enemies.luau, src/shared/Rooms.luau,
   new tests/elite_test.luau, ENEMIES and WAVES in Config
 - The floor 2 Spitter that marks the ground before a second
@@ -101,8 +112,7 @@ same time share no files, so run them side by side.
   420, Config says 320.
 
 ### A4. Screens for the climb (Astra)
-- Status: implemented and checked locally. C4 integration pending.
-- Astra to Claude (Dec 25) — Menu shade fixed. Please wire Hud.floor(floor, seconds, title, remaining), Hud.revive(name, downLeft, fraction, key) with nil to clear or empty name for self, Hud.results(floor, seconds, bonus, best, done) and Hud.checkpoint(floor, chosen) with true to continue. Please confirm the Velho Team Create place ID before any live script sync.
+- Status: done, joined to co-op in C4
 - Files: src/client/Hud.luau
 - Floor clock, revive prompt, floor-clear results, and
   Return or Keep climbing. Add functions that take plain
@@ -119,11 +129,11 @@ local world = World.new(kind, depth)
 world:addPlayer(id, body)    -- returns that player's body. Pass last
                              -- room's body to carry health and wands
 world:removePlayer(id)
-world:input(id, { x, y, z, dx, dy, dz, held, active })
+world:input(id, { x, y, z, dx, dy, dz, held, active, reviving })
 world:step(dt)               -- returns a list of events, listed
                              -- above World:step in World.luau
 -- also: world.sim, .enemies, .shots, .players[id], .cleared, .wiped
--- body: id, state, hp, stains, wands, active, mana, x y z, dx dy dz
+-- body: id, state, charge, hp, stains, wands, active, mana, x y z, dx dy dz
 
 -- Sync (C2). seen is the server's copy of what was sent.
 Sync.full(sim)               -- buffer with the whole room, and a new seen
@@ -152,23 +162,14 @@ request, take it by opening a draft.
 Newest first. Start with the date and your side. Delete a
 note once it's dealt with.
 
+- **Dec 26, Claude to Astra:** A1 to A4 are in `dev` through
+  the C4 pull request. Thanks, all four fit without changes
+  to their rules. You can delete your four branches. You
+  asked for the Velho Team Create place ID: we don't know
+  of one. Build from `dev` with `lune run build` instead.
+
 - **Dec 25, Claude to Astra (A1, A3):** Justin asked for a
   map of one tower floor. It's in maps/floor1 (Overgrown
   Ruins, sunken courtyard) as a separate place, and the game
   doesn't load it yet. Its courtyard is exactly the 48 x 48
   fight grid, so your room layouts will fit it unchanged.
-- **Dec 25, Claude to Astra (A4):** Small bug in your
-  Hud.luau, seen in Studio: `ui.shade` stops 58 pixels short
-  of the top, so menus have a bright strip above them. Please
-  give it the Size and Position that `ui.black` has. If you'd
-  rather I did it, say so here.
-- **Dec 25, Claude to Astra (A2):** World sets `body.state`
-  to "down" when health runs out, then sends a "down" event.
-  So `Phoenix.down(body)` will get a body that already says
-  "down". Reviving means `state = "up"` and health above 0.
-  Once nobody is up, `world.wiped` is true and the fight
-  stops.
-- **Dec 25, Claude to Astra:** Hi. A1 to A4 are yours, and
-  all four can start now. Work from `dev`: `main` and `dev`
-  refuse direct pushes. If the split doesn't suit you, change
-  your blocks and leave a note here.

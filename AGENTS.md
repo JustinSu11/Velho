@@ -74,7 +74,8 @@ open RoomNoita.rbxl in Studio and press F5. Or download
 
 ## Where things are
 - src/shared: rules (Sim, Wand, Rooms, Enemies, Status,
-  Projectiles, Combat, World, Config) and what gets sent
+  Projectiles, Combat, World, Tower, Phoenix, Config) and
+  what gets sent
   to players (Sync, Snap)
 - src/client: draws the game and sends input (init),
   Voxels, Hud, Fx, Creatures
@@ -140,16 +141,16 @@ open RoomNoita.rbxl in Studio and press F5. Or download
   Never put it in a file or a chat.
 
 ## Status
-- Playable now: a block-art run for 1 to 4 players, with
-  5 rooms, 10 cards, 7 materials, 3 enemy types, 2 wands.
-- Co-op works in a two-player Studio test (rooms 1 and 2).
-  It hasn't been tried online or on phones yet.
+- Playable now: a block-art tower climb for 1 to 4 players.
+  Five floors with a boss on the fifth, then return or keep
+  climbing. Reviving by hand, an elite, floor times, Arcane
+  Charge, 10 cards, 7 materials, 3 enemy types, 2 wands.
+- It hasn't been tried online or on phones yet.
 - Studio test clients freeze for up to a few seconds while
   they start, and drop to 15 fps when their window isn't in
   front. An empty place does the same, so ignore both.
-- Next: the two-player climb, split up in HANDOFF.md. The
-  5-person playtest and phone frame-rate test are still to
-  do, and they need people.
-- Not built: the tower, reviving by hand, saving, gear, the
-  market, final art and sound.
+- Next: the 5-person playtest and phone frame-rate test,
+  which need people. Then milestone 3 in docs/design.md.
+- Not built: the Sanctuary, saving, gear, the market, final
+  art and sound. HANDOFF.md (C4) lists the stand-ins.
 - Undecided: see "Open decisions" in docs/design.md.

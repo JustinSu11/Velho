@@ -43,7 +43,7 @@ end
 
 function Creatures.add(e)
 	local w, h = e.r * 2, e.h
-	local eye = if e.kind == "Spitter" then Color3.fromRGB(170, 255, 80) else Color3.fromRGB(255, 220, 90)
+	local eye = if e.elite then Color3.fromRGB(255, 90, 40) elseif e.kind == "Spitter" then Color3.fromRGB(170, 255, 80) else Color3.fromRGB(255, 220, 90)
 	local v = {
 		parts = {
 			{ block(Vector3.new(w, h * 0.55, w * 0.7), e.def.color, Enum.Material.SmoothPlastic), CFrame.new(0, h * 0.42, 0) },
@@ -83,7 +83,8 @@ function Creatures.addMate(root: BasePart)
 end
 function Creatures.updateMate(v, b)
 	updateTag(v, b)
-	if not b.up then v.label.Text, v.label.TextColor3 = "DOWN", Color3.fromRGB(255, 90, 90) end
+	if b.out then v.label.Text, v.label.TextColor3, v.back.Visible = "WATCHING", Color3.fromRGB(176, 170, 186), false
+	elseif not b.up then v.label.Text, v.label.TextColor3 = "DOWN", Color3.fromRGB(255, 90, 90) end
 end
 function Creatures.removeMate(v)
 	v.gui:Destroy()
@@ -104,6 +105,7 @@ function Creatures.update(v, e, now: number)
 		if i <= 4 then p[1].Color = color end
 	end
 	updateTag(v, e)
+	if e.elite and v.label.Text == "" then v.label.Text, v.label.TextColor3 = "ELITE", Color3.fromRGB(255, 150, 70) end
 end
 
 function Creatures.remove(v)

@@ -67,7 +67,7 @@ function Hud.start(playerGui: Instance)
 	ui.hover = bar(ui.vitals, 56, Color3.fromRGB(120, 200, 190), "Hover")
 	ui.stain = text(ui.vitals, "", 20, { Position = UDim2.fromOffset(0, 84), Size = UDim2.fromOffset(250, 26), TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.3 })
 
-	ui.top = group("Top", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(340, 54))
+	ui.top = group("Top", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.fromOffset(460, 54))
 	ui.room = text(ui.top, "", 20, { Size = UDim2.new(1, 0, 0, 26), TextStrokeTransparency = 0.5 })
 	ui.left = text(ui.top, "", 16, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 28), TextColor3 = DIM, TextStrokeTransparency = 0.5 })
 
@@ -260,7 +260,8 @@ end
 
 -- Show only after the server confirms this player's checkpoint. The two
 -- buttons share a guard while waiting for the server to change screens.
-function Hud.checkpoint(floor: number, chosen: (boolean) -> ())
+-- waiting names teammates who are out and can only climb again if the group returns.
+function Hud.checkpoint(floor: number, chosen: (boolean) -> (), waiting: string?)
 	open(("Checkpoint %d secured"):format(floor), "You can start at floor " .. (floor + 1) .. " even if you return now.")
 	local sent = false
 	local function choose(climb: boolean)
@@ -272,7 +273,7 @@ function Hud.checkpoint(floor: number, chosen: (boolean) -> ())
 	text(ui.panel, "Carry your charge and blessings into the next expedition.", 17, { Position = UDim2.fromOffset(0, 170), Size = UDim2.new(1, 0, 0, 30) })
 	local back = button("Return to Sanctuary", 246, function() choose(false) end)
 	back.BackgroundColor3, back.TextColor3 = PANEL, TEXT
-	text(ui.panel, "End your streak and regroup in the Sanctuary.", 17, { Position = UDim2.fromOffset(0, 296), Size = UDim2.new(1, 0, 0, 30) })
+	text(ui.panel, if waiting then waiting .. " can climb again once your whole group returns." else "End your streak and regroup in the Sanctuary.", 17, { Position = UDim2.fromOffset(0, 296), Size = UDim2.new(1, 0, 0, 30) })
 end
 
 return Hud

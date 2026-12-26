@@ -164,6 +164,41 @@ do -- the end of a fight, and the next room
 	ok(w2:addPlayer(1, a) == a and a.hp == 65 and a.mana == 20 and #a.wands[1].cards == 5, "health, mana and wands carry over")
 	ok(a.oil == 0 and not a.held and a.z == 5, "stains don't, and you start at the entrance")
 end
+do -- reviving a teammate by hand
+	local w, a, b = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
+	w.enemies[1].def = table.clone(w.enemies[1].def)
+	w.enemies[1].def.speed = 0
+	stand(w, 1, 10, 10); stand(w, 2, 10, 30)
+	a.hp = 0
+	run(w, 1)
+	stand(w, 2, 10, 30, { reviving = 1 })
+	run(w, 1)
+	ok(a.state == "down" and a.reviveSeconds == 0, "too far away to revive")
+	stand(w, 2, 10, 14, { reviving = 1, held = true, dx = 0, dy = 0, dz = -1 })
+	local seen = run(w, 2.8)
+	ok(a.state == "down" and count(seen.cast) == 0, "it takes 3 seconds and both hands")
+	seen = run(w, 0.4)
+	ok(a.state == "up" and a.hp == 35 and count(seen.revive) == 1 and seen.revive[1].by == 2, "then they're back up at 35% health")
+	stand(w, 2, 10, 14, { reviving = 2 })
+	a.hp = 0
+	seen = run(w, 10.2)
+	ok(a.state == "out" and count(seen.out) == 1 and seen.out[1].id == 1 and not w.wiped, "after 10 seconds they're out, and the fight goes on")
+	local w2 = World.new("Cistern", 2)
+	w2:addPlayer(1, a); w2:addPlayer(2, b)
+	run(w2, 0.1)
+	ok(a.state == "out" and a.hp == 0 and w2.enemies[1].target == 2, "someone who is out can watch the next room")
+	b.hp = 0
+	run(w2, DT)
+	ok(w2.wiped and b.state == "out", "nobody left to help means no wait")
+end
+do -- Arcane Charge speeds up casting
+	local w, a = arena({ 1 }, { { "Grunt", 45, 45 } })
+	a.wands[1] = Wand.new(8, { "Spark", "Spark", "Spark", "Spark", "Spark", "Spark", "Spark", "Spark" })
+	a.charge = 100
+	stand(w, 1, 25, 10, { held = true })
+	run(w, DT)
+	ok(math.abs(a.cooldown - Config.CAST_DELAY / 1.25) < 0.001, "full charge casts 25% faster")
+end
 do -- a leaver doesn't hold up the fight
 	local w, a = arena({ 1, 2 }, { { "Grunt", 45, 45 } })
 	a.hp = 0

@@ -6,7 +6,7 @@ local Wand = require(script.Parent.Wand)
 
 local Snap = { LIMIT = 900 }
 
-local HEAD, PLAYER, ENEMY, SHOT, FIRE = 9, 22, 11, 12, 3
+local HEAD, PLAYER, ENEMY, SHOT, FIRE, MARK = 12, 25, 11, 12, 3, 6
 local GRID = 1000 -- positions are sent in thousandths of a stud
 local TURN = 2 * math.pi
 
@@ -36,10 +36,16 @@ end
 
 -- seq counts up so late arrivals can be ignored. fires is a list of { x, y, z }.
 -- stepMs and packMs are how long the server took, for the performance display.
-function Snap.pack(seq: number, room: number, world, fires, stepMs: number, packMs: number): buffer
-	local living = {}
-	for _, e in world.enemies do if e.hp > 0 then table.insert(living, e) end end
-	local size = HEAD + #world.order * PLAYER + #living * ENEMY + #fires * FIRE
+-- seconds is the floor clock.
+function Snap.pack(seq: number, room: number, world, fires, stepMs: number, packMs: number, seconds: number): buffer
+	local living, marks = {}, {}
+	for _, e in world.enemies do
+		if e.hp > 0 then
+			table.insert(living, e)
+			for _, m in e.marks or {} do table.insert(marks, m) end
+		end
+	end
+	local size = HEAD + #world.order * PLAYER + #living * ENEMY + #fires * FIRE + #marks * MARK
 	local shots = math.clamp((Snap.LIMIT - size) // SHOT, 0, math.min(255, #world.shots))
 	local b = buffer.create(size + shots * SHOT)
 	buffer.writeu16(b, 0, seq % 65536)
@@ -50,6 +56,8 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 	buffer.writeu8(b, 6, #living)
 	buffer.writeu8(b, 7, #fires)
 	buffer.writeu8(b, 8, shots)
+	buffer.writeu8(b, 9, #marks)
+	buffer.writeu16(b, 10, u16(math.floor(seconds * 10)))
 	local at = HEAD
 	for _, p in world.order do
 		buffer.writef64(b, at, p.id)
@@ -57,9 +65,12 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 		buffer.writeu16(b, at + 14, u16(math.ceil(p.hp * 10)))
 		buffer.writeu16(b, at + 16, u16(p.maxHp * 10))
 		buffer.writeu8(b, at + 18, u8(p.mana / Config.MANA * 255))
-		buffer.writeu8(b, at + 19, flags({ p.oil > 0, p.wet > 0, p.burn > 0, p.inAcid, p.state == "up" }))
+		buffer.writeu8(b, at + 19, flags({ p.oil > 0, p.wet > 0, p.burn > 0, p.inAcid, p.state == "up", p.state == "out" }))
 		buffer.writeu8(b, at + 20, p.wands[1].pointer)
 		buffer.writeu8(b, at + 21, p.wands[2].pointer)
+		buffer.writeu8(b, at + 22, u8(math.ceil((p.downLeft or 0) * 10)))
+		buffer.writeu8(b, at + 23, u8((p.reviveSeconds or 0) / Config.PHOENIX.REVIVE_SECONDS * 255))
+		buffer.writeu8(b, at + 24, u8(p.charge or 0))
 		at += PLAYER
 	end
 	for _, e in living do
@@ -73,6 +84,13 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 	for _, f in fires do
 		for i = 1, 3 do buffer.writeu8(b, at + i - 1, f[i]) end
 		at += FIRE
+	end
+	for _, m in marks do
+		buffer.writeu16(b, at, u16(m.x * GRID))
+		buffer.writeu16(b, at + 2, u16(m.z * GRID))
+		buffer.writeu8(b, at + 4, u8(m.r * 10))
+		buffer.writeu8(b, at + 5, u8(m.left * 100))
+		at += MARK
 	end
 	for i = #world.shots - shots + 1, #world.shots do -- newest ones if they don't all fit
 		local p = world.shots[i]
@@ -90,14 +108,16 @@ function Snap.read(b: buffer)
 	local r8 = buffer.readu8
 	local snap = {
 		seq = buffer.readu16(b, 0), room = r8(b, 2), stepMs = r8(b, 3) / 10, packMs = r8(b, 4) / 10,
-		players = {} :: any, enemies = {} :: any, shots = {} :: any, fires = {} :: any,
+		seconds = buffer.readu16(b, 10) / 10,
+		players = {} :: any, enemies = {} :: any, shots = {} :: any, fires = {} :: any, marks = {} :: any,
 	}
 	local at = HEAD
 	for _ = 1, r8(b, 5) do
 		local f = r8(b, at + 19)
 		snap.players[buffer.readf64(b, at)] = stains(f, readSpot(b, at + 8, {
 			hp = buffer.readu16(b, at + 14) / 10, maxHp = buffer.readu16(b, at + 16) / 10,
-			mana = r8(b, at + 18) / 255 * Config.MANA, up = flag(f, 5),
+			mana = r8(b, at + 18) / 255 * Config.MANA, up = flag(f, 5), out = flag(f, 6),
+			downLeft = r8(b, at + 22) / 10, revived = r8(b, at + 23) / 255, charge = r8(b, at + 24),
 			pointers = { r8(b, at + 20), r8(b, at + 21) },
 		}))
 		at += PLAYER
@@ -112,6 +132,10 @@ function Snap.read(b: buffer)
 	for _ = 1, r8(b, 7) do
 		table.insert(snap.fires, { r8(b, at), r8(b, at + 1), r8(b, at + 2) })
 		at += FIRE
+	end
+	for _ = 1, r8(b, 9) do
+		table.insert(snap.marks, { x = buffer.readu16(b, at) / GRID, z = buffer.readu16(b, at + 2) / GRID, r = r8(b, at + 4) / 10, left = r8(b, at + 5) / 100 })
+		at += MARK
 	end
 	for _ = 1, r8(b, 8) do
 		local card = r8(b, at + 8)
