@@ -44,7 +44,7 @@ def track(x, y):
         return w - np.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
     spot = lambda p, w: w - np.hypot(x - p[0], y - p[1])
     return np.max([seg((8, -44), CAMP, 5), spot(CAMP, 18), spot(ACID, 28), seg((-24, -24), (-68, -40), 5), spot((-68, -40), 16),
-        seg((-30, 24), (-64, 48), 6), spot((-62, 50), 13), spot(OIL, 13), seg((28, 30), (44, 74), 4.5), spot((46, 78), 11)], 0)
+        seg((-30, 24), (-64, 48), 6), spot((-62, 50), 13), spot(OIL, 13), seg((28, 30), (44, 74), 4.5), spot((46, 78), 11)], 0) + .9 * np.sin(x * .55 + 1.7 * np.sin(y * .4)) + .7 * np.sin(y * .7 + 1.3 * np.sin(x * .5))
 
 OIL = (-46, 12)
 # name: x, y, width, depth, height, turn in degrees. The part before # is the piece. Everything here is cover or a landmark.

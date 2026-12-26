@@ -13,7 +13,7 @@ from scipy.spatial import Delaunay, Voronoi
 import layout as L, solid as S
 from solid import Piece, rgb, box, beam, tube, rock, leaves, turn, unit
 
-PAVE, MASON, CLIFF = rgb("D2CBB2"), rgb("B4B7AA"), rgb("8FA3A4")
+PAVE, MASON, CLIFF = rgb("D2CBB2"), rgb("C2C4B4"), rgb("7F9698")
 MOSS, GRASS, EARTH = rgb("6E9F66"), rgb("5A9468"), rgb("AD8D68")
 WOOD, DARKWOOD, PLANK, ENDS = rgb("93603F"), rgb("65432F"), rgb("AF7A4C"), rgb("D2A56C")
 IRON, CLOTH, DYE, ROPE = rgb("49515B"), rgb("E3D6B0"), rgb("35705E"), rgb("BFA373")
@@ -21,14 +21,14 @@ GREEN = [rgb("1F4F55"), rgb("38806A"), rgb("86C67C")]
 PLUM = [rgb("3D2A48"), rgb("7C4066"), rgb("C27A86")]   # only the blight tree wears this
 BARK, SICK = rgb("5B4A48"), rgb("4F3E52")
 ACID, FIRE, WATER = rgb("7FD62E"), rgb("FFA23A"), rgb("3FA7B8")
-KIT, PUT = {}, []
+KIT, PUT, fires = {}, [], []
 
 def kit(name, solid=True):
     def go(f): KIT[name] = (f, solid); return f
     return go
 def put(name, x, y, z=None, yaw=0, scale=1., sink=0., solid=None):
     z = float(L.height(x, y)) if z is None else z
-    PUT.append(dict(piece=name, at=(x, y, z - sink * scale), yaw=yaw, scale=scale, tint=float(r(.86, 1)) if re.match("tree|pine|cliff|grass|giant|bush|warden", name) else 1, solid=KIT[name][1] if solid is None else solid))
+    PUT.append(dict(piece=name, at=(x, y, z - sink * scale), yaw=yaw, scale=scale, tint=float(r(.66, .8)) if re.match("tree_c|giant", name) else float(r(.8, 1)) if re.match("tree|pine|cliff|grass|bush|warden", name) else 1, solid=KIT[name][1] if solid is None else solid))
 r = lambda a, b: S.rng.uniform(a, b)
 
 # ---------------------------------------------------------------- pieces
@@ -78,7 +78,7 @@ def lattice(P, wide0, wide1, z0, z1, floors=3, brace=True, skip=0.):
                 beam(P, DARKWOOD * r(.9, 1.1), a, at(j, z2), .55); beam(P, DARKWOOD * r(.9, 1.1), b, at(i, z2), .5)
                 box(P, "metal", IRON, (a + b + at(i, z2) + at(j, z2)) / 4, (1, 1, 1), S.frame(a, b), b=.2)
 
-def roof(P, w, d, z, h, color=DYE * .8, broken=0., over=1.8, rows=7, wide_=1.6):
+def roof(P, w, d, z, h, color=DYE * .8, broken=0., over=1.8, rows=7, wide_=1.6, hole=False):
     """Four sides of overlapping shingles under a finial."""
     top = np.array([0, 0, z + h])
     for i in range(4):
@@ -87,7 +87,7 @@ def roof(P, w, d, z, h, color=DYE * .8, broken=0., over=1.8, rows=7, wide_=1.6):
         for k in range(rows):
             t = (k + .5) / rows; wide = (a + 2 * over) * (1 - t) + .6; n = max(1, round(wide / wide_)); c = lo + slope * t
             for m in range(n):
-                if r(0, 1) < broken: continue
+                if r(0, 1) < broken or (hole and i in (0, 3) and .25 < t < .62 and abs(m - n / 2 + 1) < 1.8): continue
                 p = c + [(m + .5 - n / 2) * wide / n, 0, .25 + r(-.06, .1)]
                 box(P, "planks", color * r(.78, 1.15), R @ p, (wide / n - .07, ln / rows * 1.32, .34), R @ turn(r(-2, 2), tilt - 5), b=.1, j=.06, low=.95)
         beam(P, DARKWOOD, R @ np.array([-a / 2 - over, -b / 2 - over, z - .7]), top, .6)
@@ -99,7 +99,7 @@ def banner(P, at, yaw, w=3.6, h=11, color=DYE):
     R = turn(yaw); at = np.array(at, float); n = 7; T = []; C = []
     f = lambda i, s: at + R @ np.array([s * w / 2, math.sin(i * .9) * .35 - .12 * i, -h * i / n])
     for i in range(n):
-        for s0, s1, c in ((-1, -.72, CLOTH), (-.72, .72, color), (.72, 1, CLOTH)):
+        for s0, s1, c in ((-1, -.72, CLOTH), (-.72, .72, color * 1.5), (.72, 1, CLOTH)):
             a, b, e, d = f(i, s0), f(i, s1), f(i + 1, s1), f(i + 1, s0)
             if i == n - 1: e = e + [0, 0, 1.4 * abs(s1)]; d = d + [0, 0, 1.4 * abs(s0)]
             for q in ((a, d, e), (a, e, b), (a, e, d), (a, b, e)): T.append(q); C.append([c * (1 - .04 * i)] * 3)
@@ -108,13 +108,15 @@ def banner(P, at, yaw, w=3.6, h=11, color=DYE):
     o = R @ np.array([0, -.75, 0])                          # the rangers' mark: a flame over a line
     edge = [(0, -7), (-.75, -6.6), (-1.15, -5.7), (-.95, -4.7), (-.6, -5.1), (-.35, -3.9), (.25, -2.6), (.3, -3.8), (.65, -4.4), (.8, -4.9), (1.15, -5.6), (.8, -6.6)]
     for a, b in zip(edge, edge[1:] + edge[:1]):
-        q = np.array([at + o + R @ np.array([x * 1.15, -.05, z]) for x, z in ((0, -5.7), a, b)]); P.add("cloth", np.array([q, q[::-1]]), CLOTH)
+        q = np.array([at + o + R @ np.array([x * 1.3, -.05, z * 1.12 + .6]) for x, z in ((0, -5.7), a, b)]); back = q[::-1] + R @ np.array([0, .06, 0]); P.add("cloth", np.array([q, back]), np.array([[CLOTH] * 3] * 2))
 
-def flame(P, at, s):
-    for i in range(9):
-        a = i / 9 * 6.28; k = r(.35, 1); p = np.array(at) + [math.cos(a) * s * .42 * k, math.sin(a) * s * .42 * k, 0]
-        T = S.hull(np.array([p + [r(-.2, .2) * s, r(-.2, .2) * s, 0] for _ in range(5)] + [p + [r(-.2, .2) * s, r(-.2, .2) * s, s * r(1, 1.9) * (1.5 - k)]]))
-        P.add("fire", T, FIRE * [1, r(.75, 1.15), 1] if i % 3 else rgb("FFD66B"))
+def flame(P, at, s, w=None):
+    """Tongues in rings, tall and pale in the middle. s: height, w: half width."""
+    w = w or s * .45; at = np.asarray(at, float); fires.append((P, at, s))
+    for ring, n, k, tall, c in ((1, 11, .8, .75, rgb("F2701E")), (2, 8, .52, 1.25, rgb("FF9A2E")), (3, 5, .24, 1.75, rgb("FFCF62"))):
+        for i in range(n):
+            a = i / n * 6.283 + ring; p = at + [math.cos(a) * w * k, math.sin(a) * w * k, 0]; h = s * tall * r(.75, 1.2); b = w * .3; q = [math.cos(a) * w * r(-.1, .12), math.sin(a) * w * r(-.1, .12)]
+            T = S.hull(np.array([p + [math.cos(t) * b, math.sin(t) * b, 0] for t in (0, 1.6, 3.1, 4.7)] + [p + [math.cos(t) * b * .95 - q[0], math.sin(t) * b * .95 - q[1], h * .4] for t in (.8, 2.9, 5)] + [p + [q[0], q[1], h]])); P.add("fire", T, c * [1, r(.88, 1.1), 1])
 
 def basket(P, z, s=1.):
     for i in range(10):
@@ -138,10 +140,10 @@ def _(P):
     box(P, "stone", MASON, (0, 0, 17.4), (31.5, 19, 1.4), b=.4, top=MOSS)
     for i in range(9): box(P, "stone", PAVE * r(.92, 1.05), (0, -5 + i * 1.5, i * .8), (10.4, 1.7, .9), b=.12, low=.95)     # stairs up into the light
     for s in (-1, 1): masonry(P, 15, 15, 1.4, at=(s * 6.1, 1.2, 0), R=turn(90), color=MASON * .85)
-    box(P, "stone", MASON * .6, (0, 1.5, 14.2), (13, 15, 1.4))
+    box(P, "stone", rgb("D9A56C"), (0, 1.5, 14.2), (13, 15, 1.4), low=1); box(P, "stone", rgb("D9A56C"), (0, 7.2, 12.4), (13, 1, 3), low=1)
     a = np.linspace(0, 6.284, 25); hot, mid, dim = rgb("FFE3A6"), rgb("F3A552"), rgb("8A4622"); at = lambda t, k: (math.cos(t) * 6.4 * k, 8, 9.5 + math.sin(t) * 7.6 * k)
     for t0, t1 in zip(a, a[1:]):
-        for k0, k1, c0, c1 in ((0, .4, hot, hot), (.4, .75, hot, mid), (.75, 1.3, mid, dim)):
+        for k0, k1, c0, c1 in ((0, .4, hot, hot), (.4, .75, hot, mid), (.75, 1.7, mid, mid * .8)):
             P.add("glow", np.array([[at(t0, k0), at(t0, k1), at(t1, k1)], [at(t0, k0), at(t1, k1), at(t1, k0)]]), np.array([[c0, c1, c1], [c0, c1, c0]]))
     lattice(P, (24, 14), (15, 11), 18, 52, 3); planks(P, 19, 12, (0, 0, 29.6), color=PLANK * .85); planks(P, 23, 17, (0, 0, 52.6))
     for a, b in (((-11, -8), (11, -8)), ((-11, 8), (11, 8)), ((-11, -8), (-11, 8)), ((11, -8), (11, 8))): rail(P, a, b, 52.8, 3)
@@ -155,7 +157,7 @@ def _(P):
 
 def lantern(P, at, lit):
     x, y, z = at
-    if lit: P.add("fire", S.hull(S.boxpts(.95, .95, 1.4, .1)) + [x, y, z + .8], rgb("FFC766"))
+    if lit: P.add("glass", S.hull(S.boxpts(.98, .98, 1.4, .1)) + [x, y, z + .8], rgb("FFB45A")); flame(P, (x, y, z + .25), .85, .3)
     for a in (-1, 1):
         for b in (-1, 1): beam(P, IRON, (x + a * .55, y + b * .55, z), (x + a * .55, y + b * .55, z + 1.65), .16, mat="metal")
     box(P, "metal", IRON, (x, y, z), (1.5, 1.5, .25), b=.05); box(P, "metal", IRON, (x, y, z + 1.75), (1.6, 1.6, .3), b=.05); box(P, "metal", IRON, (x, y, z + 2), (.8, .8, .4), b=.1)
@@ -164,8 +166,8 @@ def lantern(P, at, lit):
 def _(P):
     lattice(P, (13, 13), (12, 12), -.6, 12.4, 1); planks(P, 14.6, 14.6, (0, 0, 12.7), broken=.03)
     rail(P, (-7, -7), (7, -7), 12.9, broken=.15); rail(P, (-7, 7), (7, 7), 12.9, broken=.35); rail(P, (-7, -7), (-7, 7), 12.9, broken=.1); rail(P, (7, 3.6), (7, 7), 12.9); rail(P, (7, -7), (7, -2.6), 12.9)
-    for x, y, h in ((-6, -6, 25), (6, -6, 24), (-6, 6, 25), (6, 6, 17)): beam(P, WOOD, (x, y, 12), (x * .95, y * .95, h), 1.05)
-    beam(P, WOOD, (-7.4, -6, 24.4), (7.4, -6, 23.6), .8); beam(P, WOOD, (-6, -7.4, 24.4), (-6, 7.4, 24.6), .8); beam(P, DARKWOOD, (6, 6, 17), (-6, 1, 24), .7)
+    for x, y, h in ((-6, -6, 25), (6, -6, 24), (-6, 6, 25)): beam(P, WOOD, (x, y, 12), (x * .95, y * .95, h), 1.05)
+    beam(P, WOOD, (-7.4, -6, 24.4), (7.4, -6, 23.6), .8); beam(P, WOOD, (-6, -7.4, 24.4), (-6, 7.4, 24.6), .8); beam(P, ENDS, (6, 6, 12), (6.1, 6, 14.6), 1)
     for i in range(6):                                       # half of the roof is left
         for k in range(4 if i < 4 else 2): box(P, "planks", DYE * .8 * r(.8, 1.15), (-6.6 + i * 1.95, -6.6 + k * 2.3, 25 + k * 1.05), (1.85, 2.9, .34), turn(r(-3, 3), 24), b=.1, low=1)
     banner(P, (-3.2, -7.6, 12.2), 0, 3.4, 8.6)
@@ -202,7 +204,7 @@ def _(P):
     Q = Piece(); planks(Q, 10, 10, (0, 0, 0), broken=.12)
     for s in (-1, 1): rail(Q, (-5, s * 5), (5, s * 5), 0, 3, .3)
     for x, y in ((-4.4, -4.4), (4.4, -4.4), (4.4, 4.4)): beam(Q, WOOD, (x, y, 0), (x * .9, y * .9, 9), .9)
-    roof(Q, 10, 10, 8.6, 5.5, broken=.34, over=1, rows=9, wide_=1.15); basket(Q, .3, 1); P.join(Q, (turn(20, 0, 58), np.array([-2.5, 0, 4.2])))
+    roof(Q, 10, 10, 8.6, 5.5, broken=.07, over=1, rows=8, wide_=1.3, hole=True); basket(Q, .3, 1); P.join(Q, (turn(20, 0, 58), np.array([-2.5, 0, 4.2])))
     for k in range(9): box(P, "planks", DYE * .75 * r(.8, 1.1), (r(-7, 7), r(-7, 7), .2), (1.8, 2.6, .3), turn(r(0, 180), r(-8, 8)))
     for k in range(6): rock(P, "stone", rgb("3A3634"), (r(3, 7), r(-3, 3), .3), (1.5, 1.4, 1.1), 10)
 
@@ -213,10 +215,10 @@ def _(P):
         for i in range(n):
             if row == 2 and i in (2, 3, 8): continue
             a = (i + row * .5) / n * 6.283; box(P, "stone", PAVE * r(.82, 1.02), (math.cos(a) * 3.9, math.sin(a) * 3.9, .5 + row * 1.12), (1.9, 1.5, 1.06), turn(math.degrees(a) + 90 + r(-3, 3)), b=.2, j=.08, top=MOSS if row == 2 and i % 3 else None)
-    c = [(math.cos(a) * 3.4, math.sin(a) * 3.4, 2.5) for a in np.linspace(0, 6.283, 17)]
+    c = [(math.cos(a) * 3.4, math.sin(a) * 3.4, 3.05) for a in np.linspace(0, 6.283, 17)]
     
     for k0, k1, a, b in ((0, .3, .55, .8), (.3, .42, 1.25, .8), (.42, .75, .75, .62), (.75, .85, 1.15, .7), (.85, 1.02, .6, .4)):
-        for i in range(16): u, v = np.array(c[i]), np.array(c[i + 1]); m = np.array([0, 0, 2.5]); f = lambda q, k: m + (q - m) * k; P.add("water", np.array([[f(u, k0), f(u, k1), f(v, k1)], [f(u, k0), f(v, k1), f(v, k0)]]), np.clip(np.array([[WATER * a, WATER * b, WATER * b], [WATER * a, WATER * b, WATER * a]]), 0, 1))
+        for i in range(16): u, v = np.array(c[i]), np.array(c[i + 1]); m = np.array([0, 0, 3.05]); f = lambda q, k: m + (q - m) * k; P.add("water", np.array([[f(u, k0), f(u, k1), f(v, k1)], [f(u, k0), f(v, k1), f(v, k0)]]), np.clip(np.array([[WATER * a, WATER * b, WATER * b], [WATER * a, WATER * b, WATER * a]]), 0, 1))
     for s in (-1, 1): beam(P, WOOD, (s * 4.7, 0, 0), (s * 4.3, 0, 9), .9); beam(P, DARKWOOD, (s * 4.5, 0, 5.8), (s * 2.3, 0, 8.6), .5)
     tube(P, "wood", WOOD, [(-5.6, 0, 8.7), (5.6, 0, 8.7)], .55, 8, .02, ("wood", ENDS)); tube(P, "cloth", ROPE, [(-.6, 0, 8.7), (-.5, 0, 5.6)], .14, 5, 0)
     tube(P, "wood", PLANK, [(-.5, 0, 4), (-.5, 0, 5.4)], [.7, .85], 9, 0); tube(P, "metal", IRON, [(-.5, 0, 4.9), (-.5, 0, 5.15)], .9, 9, 0)
@@ -249,18 +251,27 @@ def _(P):
     X0, Y0 = L.BOXES["blight_tree"][:2]; K = L.SCALE["blight_tree"]; base = float(L.height(X0, Y0)) - .3 * K
     under = lambda x, y: (float(L.height(X0 + x * K, Y0 + y * K)) - base) / K
     for i in range(9):                                       # ridges climb the trunk
-        a = i / 9 * 6.283; tw = r(.4, .9); tube(P, "bark", SICK * r(.75, 1.2), [np.array([np.interp(z, [0, 12, 22, 32, 42], [.5, -1, -3.5, -4, -1]), 0, z]) + np.array([math.cos(a + z * tw / 30), math.sin(a + z * tw / 30), 0]) * np.interp(z, [0, 4, 12, 22, 40], [8.2, 6.9, 5.7, 5.1, 3.9]) for z in (0, 5, 11, 18, 26, 34 + r(0, 5))], [1.7, 1.5, 1.2, 1, .8, .2], 6, .12, low=.8)
+        a = i / 9 * 6.283; tw = r(.1, .5)
+        if abs(a - math.pi) < .75: continue
+        tube(P, "bark", SICK * r(.75, 1.2), [np.array([np.interp(z, [0, 12, 22, 32, 42], [.5, -1, -3.5, -4, -1]), 0, z]) + np.array([math.cos(a + z * tw / 30), math.sin(a + z * tw / 30), 0]) * np.interp(z, [0, 4, 12, 22, 40], [8.2, 6.9, 5.7, 5.1, 3.9]) for z in (0, 5, 11, 18, 26, 34 + r(0, 5))], [1.7, 1.5, 1.2, 1, .8, .2], 6, .12, low=.8)
     for i in range(11):
         a = i / 11 * 6.283 + r(-.2, .2); d = np.array([math.cos(a), math.sin(a), 0]); far = r(11, 17)
+        if abs(a % 6.283 - math.pi) < .42: continue
         tube(P, "bark", SICK * r(.85, 1.05), [d * 4.5 + [0, 0, 9], d * 7 + [0, 0, 5], [*(d * far * .72)[:2], under(*(d * far * .72)[:2]) + 1.1], [*(d * far * .9)[:2], under(*(d * far * .9)[:2]) + .1], [*(d * far * 1.1)[:2], under(*(d * far * 1.1)[:2]) - 1.6]], [2.6, 2.3, 1.6, 1, .3], 8, .1)
     q = turn(0, 0, 4); m = np.array([-7.15, 0, 9.5]); ring = lambda k, o: [m + q @ np.array([-o, math.cos(t) * 2.5 * k * (1 + .12 * math.sin(3 * t)), math.sin(t) * 5.6 * k]) for t in np.linspace(0, 6.284, 19)]
     R0, R1, R2 = ring(1.02, .5), ring(.7, .15), ring(.42, .1)      # the hollow: dark lip, sick glow, bright heart
     for A, B, c0, c1, mat in ((R0, R1, SICK * .35, rgb("2F4A18"), "bark"), (R1, R2, rgb("3E7A1C"), ACID, "acid"), (R2, [R2[0] * 0 + m - [.1, 0, 0]] * 19, ACID, rgb("D6FF8A"), "acid")):
         for i in range(18): P.add(mat, np.array([[A[i], B[i], B[i + 1]], [A[i], B[i + 1], A[i + 1]], [A[i], B[i + 1], B[i]], [A[i], A[i + 1], B[i + 1]]]), np.array([[c0, c1, c1], [c0, c1, c0], [c0, c1, c1], [c0, c0, c1]]))
     lip = ring(1.08, .3); tube(P, "bark", SICK * .85, lip, [.85 + .3 * math.sin(i * 2) for i in range(19)], 7, .12)
-    flow = [(-7.6, 0, 4.6), (-8.6, .3, 2.6), (-10.4, .2, None), (-12.4, -.6, None), (-14.5, -1.6, None)]; flow = [np.array([x, y, z if z is not None else under(x, y) + .22]) for x, y, z in flow]
-    for k, (u, v) in enumerate(zip(flow, flow[1:])):
-        w0, w1 = .7 + .25 * k, .95 + .25 * k; P.add("acid", np.array([[u - [0, w0, 0], v - [0, w1, 0], v + [0, w1, 0]], [u - [0, w0, 0], v + [0, w1, 0], u + [0, w0, 0]], [u - [0, w0, 0], v + [0, w1, 0], v - [0, w1, 0]], [u - [0, w0, 0], u + [0, w0, 0], v + [0, w1, 0]]]), ACID * r(.8, 1.05))
+    t = np.linspace(0, 1, 15); fx = -7.7 - 9.5 * t; fy = 1.5 * np.sin(t * 5) * t + .3; fz = np.array([max(under(x, y) + .3, 5.4 - 9 * k) for x, y, k in zip(fx, fy, t)]); fz[-1] -= .5
+    half = .55 + 1.1 * t + .22 * np.sin(t * 17)              # pale middle, dark edges, foam where it lands
+    across = ((-1, -.55, rgb("2F6A14"), rgb("5FB022")), (-.55, 0, rgb("5FB022"), rgb("B4F05A")), (0, .55, rgb("B4F05A"), rgb("5FB022")), (.55, 1, rgb("5FB022"), rgb("2F6A14")))
+    spot = lambda k, q: np.array([fx[k], fy[k] + half[k] * q, fz[k] + .32 * (1 - q * q)])
+    for k in range(14):
+        for q0, q1, c0, c1 in across:
+            a, b, c_, d = spot(k, q0), spot(k + 1, q0), spot(k + 1, q1), spot(k, q1); w = 1 + .2 * math.sin(k * 1.9); P.add("acid", np.array([[a, c_, b], [a, d, c_], [a, b, c_], [a, c_, d]]), np.clip(np.array([[c0, c1, c0], [c0, c1, c1], [c0, c0, c1], [c0, c1, c1]]) * w, 0, 1))
+    for k in range(16): a = r(0, 6.283); b = r(.18, .55); P.add("acid", S.ico(0) * b * [1, 1, .6] + [fx[-1] + math.cos(a) * r(.5, 1.8) - .6, fy[-1] + math.sin(a) * r(.5, 2), fz[-1] + .35], rgb("C4F27A"))
+    for k in range(5): z = r(5, 13); T = S.hull(np.array([[-7.5 - .1 * (z - 5) * 0, r(-2, 2), z]]) + np.array([(-.3, 0, -1), (0, .25, -.4), (0, -.25, -.4), (-.2, 0, .6), (.2, 0, 0)])); P.add("acid", T, rgb("86D83C"))
     for a, z, ln, up in ((200, 30, 26, 12), (165, 38, 28, 12), (240, 38, 24, 14), (120, 44, 22, 14), (290, 40, 20, 14), (20, 46, 18, 12)):
         d = np.array([math.cos(math.radians(a)), math.sin(math.radians(a)), 0]); e = np.array([-3, 0, z]) + d * ln + [0, 0, up]
         p = limb(P, "bark", SICK, (-3, 0, z), e, 2.2, .7, 6, 1.6); leaves(P, PLUM, e + [0, 0, 2], (17, 16, 8), 130, 1.7)
@@ -302,6 +313,9 @@ def _(P):
     beam(P, WOOD, (-A - 1.5, 0, H + .1), (A + 1.5, 0, H + .1), .5)
     for k in range(3): box(P, "cloth", [DYE, CLOTH * .8, rgb("9A5A50")][k], (-3 + k * 3.3, 1.5, .45), (2.4, 5.4, .7), turn(r(-6, 6)), b=.25)
     P.join(piece("crate"), (turn(30), np.array([-9, -4, 0])), .8)
+    for k in range(9): a = k * .698; rock(P, "stone", MASON * .9, (-12.5 + math.cos(a) * 1.9, 4 + math.sin(a) * 1.9, .3), (1.2, 1.1, 1), 9)
+    for k in range(5): a = k * 1.257; beam(P, DARKWOOD * .5, (-12.5 + math.cos(a) * 1.5, 4 + math.sin(a) * 1.5, .3), (-12.5 - math.cos(a) * .2, 4 - math.sin(a) * .2, 1.1), .4)
+    for k in range(6): rock(P, "fire", rgb("B8380F"), (-12.5 + r(-.7, .7), 4 + r(-.7, .7), .35), (.5, .45, .4), 8)
 
 @kit("wagon")
 def _(P):
@@ -347,6 +361,21 @@ def _(P):
 def _(P):
     for x, y in ((-1.7, 0), (1.4, .9), (.3, -2)): P.join(piece("barrel"), (turn(r(0, 90)), np.array([x, y, 0])))
     P.join(piece("barrel"), (turn(35, 90), np.array([3.4, 3.4, 1.45])))
+@kit("litter", False)
+def _(P):
+    T, C = [], []
+    for i in range(16):
+        a, k = r(0, 6.283), r(0, 2.6); p = np.array([math.cos(a) * k, math.sin(a) * k, r(.08, .2)]); d = turn(r(0, 360)) @ np.array([r(.22, .5), 0, r(-.06, .12)]); q = np.array([-d[1], d[0], 0]) * .55
+        T += [[p - d, p + q, p + d], [p - d, p + d, p - q]]; c = [GREEN[1], PLUM[1], rgb("B08A4E"), GREEN[2] * .85][S.rng.integers(4)] * r(.8, 1.1); C += [[c] * 3] * 2
+    P.add("leaf", np.array(T), np.array(C), np.tile([0, 0, 1.], (len(T), 3, 1)))
+@kit("clover", False)
+def _(P):
+    T, C = [], []
+    for i in range(30):
+        a, k = r(0, 6.283), 2.3 * math.sqrt(r(0, 1)); p = np.array([math.cos(a) * k, math.sin(a) * k, r(.12, .42)]); o = r(0, 2)
+        for m in range(3): b = o + m * 2.094; T.append([p, p + [math.cos(b - .45) * .34, math.sin(b - .45) * .34, .05], p + [math.cos(b + .45) * .34, math.sin(b + .45) * .34, .05]]); C.append([GREEN[1] * .9, GREEN[2] * .8, GREEN[2] * .8])
+    P.add("leaf", np.array(T), np.array(C), np.tile([0, 0, 1.], (len(T), 3, 1)))
+
 def ruin(name, w, h):
     @kit(name)
     def _(P):
@@ -358,7 +387,7 @@ ruin("wall_a", 13, 7.5); ruin("wall_b", 15, 8); ruin("wall_c", 14, 8.5)
 @kit("lamp")
 def _(P):
     for z, w in ((0, 3.4), (1.2, 2.6), (2.9, 2.3), (4.6, 2.2)): box(P, "stone", MASON * r(.92, 1.05), (0, 0, z + .7), (w, w, 1.75), turn(r(-3, 3)), b=.25, top=MOSS if z == 0 else None)
-    box(P, "stone", PAVE, (0, 0, 6.5), (3, 3, .7), b=.2); basket(P, 6.9, .55); rock(P, "stone", rgb("37322F"), (0, 0, 7.9), (2, 2, .9), 10)
+    box(P, "stone", PAVE, (0, 0, 6.5), (3, 3, .7), b=.2); box(P, "stone", MASON * .9, (0, 0, 7.2), (2.2, 2.2, .9), b=.3, top=MOSS); leaves(P, GREEN, (0, 0, 8), (2.8, 2.6, 1.6), 30, .8, 1); [tube(P, "leaf", GREEN[1] * .8, [(q * 1.2, -1.2, 7.8), (q * 1.35, -1.6, 6.6), (q * 1.3, -1.35, 4.4)], [.12, .15, .05], 4, 0) for q in (-1, .1, 1)]
 @kit("lit", False)
 def _(P): flame(P, (0, 0, 7.7), 1.5)
 @kit("post")
@@ -393,6 +422,7 @@ def loft(P, mat, color, rings, top=MOSS, topat=.8, low=.8, cap=True):
     T = []; n = len(rings[0])
     for A, B in zip(rings, rings[1:]):
         for i in range(n): j = (i + 1) % n; T += [[A[i], A[j], B[j]], [A[i], B[j], B[i]]]
+    f = rings[0].mean(0); T += [[rings[0][(i + 1) % n], rings[0][i], f] for i in range(n)]
     if cap: m = rings[-1].mean(0); T += [[rings[-1][i], rings[-1][(i + 1) % n], m] for i in range(n)]
     T = np.array(T); P.add(mat, T, S.paint(T, color, top=top, topat=topat, low=low, vary=.035))
 
@@ -400,13 +430,21 @@ def oval(z, rx, ry, n=26, pleat=0., y=0., front=0.):
     """An outline with folds. front pushes the side toward the viewer in or out."""
     return np.array([(math.cos(a) * rx * (1 + pleat * (1 if i % 2 else -1)), y + math.sin(a) * ry * (1 + pleat * (1 if i % 2 else -1)) - front * max(0, -math.sin(a)) ** 2, z) for i, a in enumerate(np.arange(n) / n * 6.283)]) + S.rng.uniform(-.05, .05, (n, 3))
 
-def hood(P):
+def hood(P, lit=False):
     """An empty stone hood with a worn mask in it. Origin at the neck."""
     c = MASON * .98; loft(P, "stone", c, [oval(z, rx, ry, 18, .02, y) for z, rx, ry, y in ((-1, 3.6, 3.4, .3), (1, 4.3, 4, .1), (3.4, 4.4, 4.6, -.2), (5.8, 3.9, 4.7, -.5), (8, 2.7, 3.9, -.5), (10, 1.3, 2.2, .3), (11.4, .35, .6, 1.5))], topat=.62)
     a = np.linspace(-2.6, 2.6, 13) + math.pi / 2; rim = [np.array([math.cos(t) * 2.9 * (1 - .28 * max(0, math.sin(t)) ** 2), -4.7 - .75 * math.sin(t), 3.3 + math.sin(t) * (4.6 if math.sin(t) > 0 else 3.4)]) for t in a]; tube(P, "stone", c * 1.05, rim, .55, 6, .02, top=MOSS, topat=.7)
     T = S.hull(np.array([(x * 2.6, -4.75 - .6 * z, 3.4 + z * (4.1 if z > 0 else 3.2)) for x, z in ((-1, 0), (-.75, .65), (0, 1), (.75, .65), (1, 0), (.7, -.8), (0, -1), (-.7, -.8))] + [(0, -3.6, 3)])); P.add("stone", T, rgb("1F292B"))
-    m = np.array([(-1.35, -4.9, 5.2), (1.35, -4.9, 5.2), (-1.5, -4.8, 3.4), (1.5, -4.8, 3.4), (-.5, -4.7, .4), (.5, -4.7, .4), (0, -5, 6), (0, -5.75, 3), (0, -5.5, 5), (0, -5.1, .5)]); T = S.hull(m); P.add("stone", T, S.paint(T, c * .8, low=.75))
-    for s in (-1, 1): box(P, "stone", rgb("1F292B"), (s * .72, -5.32, 3.75), (.85, .5, .2), turn(s * 24, 0, s * 16), b=.05, j=.02, low=1)
+    f = c * .86                                             # a stern old face: brow, cheeks, long nose, closed mouth
+    T = S.hull(np.array([(-1.5, -4.7, 5.6), (1.5, -4.7, 5.6), (-1.75, -4.6, 3.6), (1.75, -4.6, 3.6), (-1.1, -4.7, 1), (1.1, -4.7, 1), (0, -4.9, 6.4), (0, -5.1, .4), (-.8, -5.1, 1.2), (.8, -5.1, 1.2), (0, -5.2, 3)])); P.add("stone", T, S.paint(T, f, low=.75))
+    for s in (-1, 1):
+        box(P, "stone", f * 1.06, (s * .82, -5.35, 4.62), (1.65, .8, .5), turn(s * 10, -10, s * -17), b=.14, j=.04, low=1)
+        box(P, "stone", rgb("171E20"), (s * .8, -5.05, 4.05), (1.05, .5, .5), turn(s * 8), b=.08, j=.02, low=1)
+        if lit: box(P, "fire", FIRE, (s * .8, -5.32, 4.03), (.62, .14, .17), turn(s * 8, 0, s * -10), b=.03, j=.01, low=1)
+        T = S.hull(np.array([(s * .5, -5.1, 3.4), (s * 1.6, -4.8, 3.6), (s * 1.35, -5.2, 2.9), (s * .75, -5.25, 1.9), (s * 1.2, -4.8, 1.7)])); P.add("stone", T, S.paint(T, f * 1.04, low=.9))
+    T = S.hull(np.array([(-.3, -5.1, 4.6), (.3, -5.1, 4.6), (0, -5.55, 4.4), (-.5, -5.2, 2.7), (.5, -5.2, 2.7), (0, -6.05, 2.75)])); P.add("stone", T, S.paint(T, f * 1.08, low=.9))
+    box(P, "stone", rgb("20282A"), (0, -5.2, 1.85), (1.35, .4, .16), b=.04, j=.02, low=1); box(P, "stone", f, (0, -5.25, 1.45), (1.15, .4, .4), b=.12, j=.03, low=1)
+    for q in ([(-.9, -5.3, 6.1), (-.5, -5.35, 5.2), (-1.1, -5.3, 4.4), (-.7, -5.35, 3.1)],): tube(P, "stone", rgb("20282A"), q, [.05, .1, .08, .04], 4, 0)
 
 def warden(name, lit):
     @kit(name)
@@ -416,18 +454,27 @@ def warden(name, lit):
         loft(P, "stone", MASON, [oval(z, rx, ry, 26, .055) for z, rx, ry in prof], topat=.7)
         loft(P, "stone", MASON * 1.05, [oval(z, rx, ry, 22, .02, y, f) for z, rx, ry, y, f in ((22.5, 7.6, 5.2, .4, -1.2), (23, 7.9, 5.4, .4, -1.2), (27.5, 7.5, 5, .3, -.6), (30.5, 5.8, 4.4, .1, 0), (32.4, 3.6, 3.5, 0, 0))], topat=.62)
         for s in (-1, 1):                                    # arms that carry the bowl
-            arm = [(s * 6.6, -.6, 28), (s * 7.6, -3.4, 24), (s * 6.4, -6.6, 20.4), (s * 3.4, -8.6, 19.4)]; tube(P, "stone", MASON * .98, arm, [2.3, 2.5, 2.4, 1.9], 9, .05, top=MOSS, topat=.75)
-            loft(P, "stone", MASON * .94, [np.array([(s * 6.2 + math.cos(a) * w, -5.8 + math.sin(a) * w * .8, z) for a in np.arange(10) * .628]) for z, w in ((12.5, .7), (14, 1.7), (19.5, 2.2))], cap=False)
-            for k in range(4): box(P, "stone", MASON * 1.05, (s * (1.2 + k * .75), -9.9 + k * .16, 19.6), (.62, 1.5, 2.1), turn(0, 24), b=.15, j=.05)
-        loft(P, "stone", MASON * .82, [np.array([(math.cos(a) * w, -9.1 + math.sin(a) * w * .85, z) for a in np.arange(14) * .4488]) for z, w in ((18.6, 1.6), (19.6, 3.4), (21.4, 4.6), (22, 4.7), (22, 4), (21, 3.6))])
-        if lit: flame(P, (0, -9.1, 21), 3.4)
+            arm = [(s * 5.6, .2, 28.6), (s * 7.2, -1.6, 24), (s * 6.2, -4.6, 18.4), (s * 3.2, -7, 15.6)]; tube(P, "stone", MASON * .98, arm, [2.3, 2.5, 2.4, 1.9], 9, .05, top=MOSS, topat=.75)
+            loft(P, "stone", MASON * .94, [np.array([(s * (5.5 + .04 * z) + math.cos(a) * w, -4.1 - .02 * z + math.sin(a) * w * .85, z) for a in np.arange(12) * .5236]) for z, w in ((4, .4), (5.5, 1.2), (12, 2), (18.6, 2.5))], cap=True)
+            for k in range(3): box(P, "stone", MASON * .9, (s * (5 + k * .95), -6.05 + .2 * k * k, 11.6 - k * .3), (.32, .5, 9 - k), turn(0, 5), b=.1, j=.05, low=1)
+            for k in range(4): box(P, "stone", MASON * 1.05, (s * (.9 + k * .72), -8.9 + k * .3, 15.2), (.62, 1.3, 1.9), turn(0, 24), b=.15, j=.05)
+        loft(P, "stone", MASON * .82, [np.array([(math.cos(a) * w, -7.6 + math.sin(a) * w * .85, z) for a in np.arange(16) * .3927]) for z, w in ((14.2, 1.4), (15, 2.8), (16.4, 3.8), (17, 3.9), (17, 3.3), (16.2, 3))])
+        for k in range(9): a = -math.pi / 2 + (k - 4) * .36; box(P, "stone", MASON * .7, (math.cos(a) * 3.75, -7.6 + math.sin(a) * 3.2, 16), (.85, .4, .85), turn(math.degrees(a) + 90, 0, 45), b=.08, j=.03, low=1)      # carved rim
+        for s in (-1, 1): box(P, "stone", MASON * 1.08, (s * 1.7, -5.15, 11), (1.5, .8, 15.5), turn(0, 4.5, s * 1.5), b=.2, j=.1, low=.75)        # the stole down its front, with the old mark
+        for z in (6.5, 9.5, 12.5):
+            for s in (-1, 1): box(P, "stone", MASON * .6, (s * 1.7, -5.72 + (z - 11) * .075, z), (.75, .3, .75), turn(0, 4.5, 45), b=.05, j=.02, low=1)
+        for k in range(12): a = r(3.3, 6.1); z = r(5, 26); box(P, "stone", MASON * r(.8, .95), (math.cos(a) * (6.9 - z * .05), math.sin(a) * (5.6 - z * .045), z), (r(.6, 1.6), .7, r(.5, 1.6)), turn(math.degrees(a) + 90, 0, r(-30, 30)), b=.2, j=.15, low=1)
+        if lit: flame(P, (0, -7.6, 16.5), 3.8, 2.5)
         else:
-            for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -9.1 + r(-1.6, 1.6), 21.3), (1.8, 1.6, 1.2), 10)
-            leaves(P, GREEN, (1.6, -9, 21.7), (3.4, 3, 1.6), 24, .8, 1)
-        H = Piece(); hood(H); P.join(H, (turn(0, 9), np.array([0, -.6, 31.4])))
-        for k in range(9):                                   # ivy
-            a = r(3.5, 5.9); z = r(12, 29); q = lambda zz: np.array([math.cos(a) * (5.9 + (30 - zz) * .08), math.sin(a) * (4.9 + (30 - zz) * .08), zz]); tube(P, "leaf", GREEN[1] * .8, [q(z), q(z * .7), q(z * .4)], [.16, .2, .06], 4, 0)
-            for m in range(5): e = q(z * r(.4, 1)); leaves(P, GREEN, e, (1.3, 1, 1), 5, .7, 0)
+            for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -7.6 + r(-1.6, 1.6), 16.4), (1.8, 1.6, 1.2), 10)
+            leaves(P, GREEN, (1.4, -7.6, 16.9), (3, 2.6, 1.5), 24, .8, 1)
+        H = Piece(); hood(H, lit); P.join(H, (turn(0, 24), np.array([0, -1.1, 31])))
+        zz = [p[0] for p in prof]; wide = lambda z, a: np.array([math.cos(a) * (np.interp(z, zz, [p[1] for p in prof]) * 1.05), math.sin(a) * (np.interp(z, zz, [p[2] for p in prof]) * 1.06), z])
+        for k in range(12):                                  # ivy, flat on the stone
+            a = [r(3.3, 4.1), r(5.3, 6.1)][k % 2]; z0 = r(11, 26); n = 9; path = [wide(max(3.6, z0 * (1 - m / n)), a + .16 * math.sin(m * 1.3 + k)) for m in range(n)]
+            tube(P, "leaf", GREEN[0] * 1.3, path, np.linspace(.12, .2, n), 4, 0)
+            for q in path[:-1]:
+                for _ in range(2): leaves(P, GREEN, q + [r(-.5, .5), r(-.2, .1), r(-.7, .7)], (r(1, 1.7), .7, r(.9, 1.5)), 5, .75, 0)
 warden("warden", False); warden("warden_lit", True)
 
 @kit("warden_head")
@@ -447,8 +494,8 @@ def cliff(name, w, d, h, n):
     @kit(name)
     def _(P):
         for i in range(n):
-            k = 1 - i / n * .55; rock(P, "rock", CLIFF * r(.9, 1.06), (r(-.2, .2) * w, r(-.15, .2) * d, h * (.28 + .3 * i / max(n - 1, 1))), (w * k * r(.65, .95), d * k * r(.8, 1), h * r(.65, .85)), 13, .07, turn(r(0, 90), r(-7, 7), r(-7, 7)), top=MOSS, topat=.6, low=.62)
-        for i in range(3): rock(P, "rock", CLIFF * r(1, 1.12), (r(-.35, .35) * w, -d * r(.3, .45), h * (.2 + .2 * i)), (w * r(.35, .6), d * r(.4, .6), h * r(.07, .13)), 12, .1, turn(r(-25, 25), r(-6, 6), r(-9, 9)), top=MOSS, topat=.5, low=.9)
+            k = 1 - i / n * .55; rock(P, "rock", CLIFF * r(.9, 1.06), (r(-.2, .2) * w, r(-.15, .2) * d, h * (.28 + .3 * i / max(n - 1, 1))), (w * k * r(.65, .95), d * k * r(.8, 1), h * r(.65, .85)), 13, .07, turn(r(-14, 14), 4 + r(-2, 2), 5 + r(-2, 2)), top=MOSS, topat=.6, low=.62)
+        for i in range(2): rock(P, "rock", CLIFF * r(1, 1.1), (r(-.25, .25) * w, -d * r(.2, .32), h * (.2 + .24 * i)), (w * r(.45, .7), d * r(.5, .7), h * r(.17, .27)), 12, .1, turn(r(-12, 12), 4, 5), top=MOSS, topat=.5, low=.9)
         for i in range(n + 1): rock(P, "rock", CLIFF * r(.85, 1), (r(-.55, .55) * w, -d * r(.35, .6), h * .06), (w * r(.2, .4), d * r(.25, .45), h * r(.15, .4)), 12, .08, turn(r(0, 90)), top=MOSS, topat=.6, low=.7)
 cliff("cliff_a", 22, 15, 26, 3); cliff("cliff_b", 18, 14, 36, 4); cliff("cliff_c", 26, 14, 20, 3); cliff("cliff_d", 16, 13, 46, 4); cliff("cliff_e", 30, 16, 13, 3)
 for i in range(3):
@@ -484,8 +531,11 @@ pine("pine_a", 40, 10); pine("pine_b", 30, 8.5)
 @kit("giant", False)
 def _(P):
     tube(P, "bark", rgb("56696C"), [(0, 0, -6), (0, 0, 6), (1, 0, 50), (-2, 0, 110)], [15, 10, 7.5, 6], 11, .08)
-    for i in range(6): a = i * 1.05; d = np.array([math.cos(a), math.sin(a), 0]); tube(P, "bark", rgb("56696C"), [d * 6 + [0, 0, 14], d * 13 + [0, 0, 4], d * 21 + [0, 0, -4]], [4, 3, 1], 7, .1); e = d * r(24, 34) + [0, 0, r(72, 100)]; limb(P, "bark", rgb("56696C"), (0, 0, r(60, 80)), e, 3, 1, 5, 3); leaves(P, GREEN, e, (44, 40, 17), 120, 5)
-    leaves(P, GREEN, (-2, 0, 112), (58, 54, 24), 160, 6)
+    for i in range(6):
+        a = i * 1.05; d = np.array([math.cos(a), math.sin(a), 0]); tube(P, "bark", rgb("56696C"), [d * 6 + [0, 0, 14], d * 13 + [0, 0, 4], d * 21 + [0, 0, -4]], [4, 3, 1], 7, .1); e = d * r(24, 34) + [0, 0, r(72, 100)]; limb(P, "bark", rgb("56696C"), (0, 0, r(60, 80)), e, 3, 1, 5, 3); leaves(P, GREEN, e, (38, 34, 14), 90, 4)
+        for k in range(5): b = r(0, 6.283); leaves(P, [c * r(.82, 1.12) for c in GREEN], e + [math.cos(b) * 15, math.sin(b) * 15, r(2, 8)], (r(15, 22), r(15, 22), r(8, 11)), 34, 4, 1)
+    leaves(P, GREEN, (-2, 0, 110), (46, 44, 18), 100, 5)
+    for k in range(12): b = k * .5236; q = 12 + 10 * (k % 2); leaves(P, [c * r(.82, 1.12) for c in GREEN], (-2 + math.cos(b) * q, math.sin(b) * q, 114 + r(-2, 9)), (r(17, 24), r(17, 24), r(9, 13)), 36, 4, 1)
 @kit("far_tower", False)
 def _(P):
     lattice(P, (18, 18), (11, 11), 0, 46, 4, skip=.3); planks(P, 15, 15, (0, 0, 46)); roof(P, 12, 12, 56, 7, broken=.35)
@@ -499,7 +549,7 @@ def tuft(name, n, h, col):
             for q in ((p - s, p + s, m + s * .7), (p - s, m + s * .7, m - s * .7), (m - s * .7, m + s * .7, e)):
                 for o in (1, -1): T.append(q[::o]); C.append([col[0] * .9 + col[1] * .1 if v[2] < .1 else col[1] if v[2] < h * .7 else col[2] for v in q[::o]]); N.append([[0, 0, 1.]] * 3)
         P.add("leaf", np.array(T), np.array(C), np.array(N, float))
-G2 = [rgb("3B7A5C"), rgb("5BA36C"), rgb("A5D680")]
+G2 = [rgb("3B7A5C"), rgb("5BA36C"), rgb("8FC274")]
 tuft("grass_a", 13, 1.9, G2); tuft("grass_b", 18, 2.8, G2); tuft("grass_c", 9, 1.2, G2)
 @kit("fern", False)
 def _(P):
@@ -517,7 +567,7 @@ def _(P): leaves(P, PLUM, (0, 0, 1.1), (4.6, 4.2, 3.6), 55, 1.2, 1)
 def _(P):
     P.join(piece("grass_c"))
     for i in range(7):
-        p = np.array([r(-1.3, 1.3), r(-1.3, 1.3), r(1.1, 1.8)]); c = [rgb("F3E9C8"), rgb("E8C9D6")][i % 2]; T = []
+        p = np.array([r(-1.3, 1.3), r(-1.3, 1.3), r(1.1, 1.8)]); c = [rgb("D3CBA8"), rgb("E8C9D6")][i % 2]; T = []
         for k in range(5): a, b = k * 1.257, k * 1.257 + .9; t = [p, p + [math.cos(a) * .42, math.sin(a) * .42, .14], p + [math.cos(b) * .42, math.sin(b) * .42, .14]]; T += [t, t[::-1]]
         P.add("leaf", np.array(T), c); tube(P, "leaf", GREEN[1], [p * [.8, .8, 0], p], .05, 3, 0)
 @kit("shrooms", False)
@@ -556,7 +606,7 @@ def ground():
     def col(base, sel, lit, k=.05): v = base * np.ones((sel.sum(), 3)); w = np.clip(patch[sel] * .5, -1, 1)[:, None]; v = np.where(w > 0, v + (lit - v) * w * .55, v * (1 + w * .16)); return np.repeat((v * (1 + g.uniform(-k, k, sel.sum()))[:, None])[:, None], 3, 1)
     P.add("earth", T[road], col(rgb("9C8C6A"), road, rgb("A49A74"))); sick = track & (d < 28)
     P.add("earth", T[track & ~sick], col(EARTH, track & ~sick, EARTH * 1.15)); P.add("earth", T[sick], col(rgb("8A7A58"), sick, rgb("7D8A4A")))
-    gr = ~road & ~track; far = L.edge(c[:, 0], c[:, 1]) > 1.05; P.add("grass", T[gr & ~far], col(GRASS, gr & ~far, rgb("7FB868"))); P.add("grass", T[far], col(GRASS * .85, far, GRASS))
+    gr = ~road & ~track; seam = gr & (L.track(c[:, 0], c[:, 1]) > -1.7); gr &= ~seam; P.add("earth", T[seam], col((EARTH + GRASS * 1.1) / 2, seam, GRASS * 1.1, .12)); far = L.edge(c[:, 0], c[:, 1]) > 1.05; P.add("grass", T[gr & ~far], col(GRASS, gr & ~far, rgb("7FB868"))); P.add("grass", T[far], col(GRASS * .85, far, GRASS))
     # paving: cut from cells, each stone with a slanted edge, some missing
     s = []
     far = lambda x, y: np.hypot(x - L.MID[0], y - L.MID[1])
@@ -595,7 +645,7 @@ def ground():
     def acid(p, m):
         v = math.sin(p[0] * .5 + 2 * math.sin(p[1] * .3)) + math.sin(p[1] * .6 + 1.6 * math.sin(p[0] * .33)); c = rgb("4E9E20") * (1 - .0) + (rgb("9BE83C") - rgb("4E9E20")) * np.clip(v * .4 + .4, 0, 1)
         return c * (.42 if m >= 9 else .72 if m == 8 else 1)
-    def oil(p, m): v = math.sin(p[0] * .9 + p[1] * .5) ; return rgb("1A1622") + (rgb("5B3F78") if v > .55 else rgb("2C5560") if v < -.6 else rgb("120F18")) * (.55 if 2 < m < 9 else .15)
+    def oil(p, m): v = math.sin(p[0] * .7 + p[1] * .4 + 2 * math.sin(p[1] * .3)); return rgb("4A3A2C") if m == 9 else rgb("0C0A10") + (rgb("2E1A3E") if v > .72 else rgb("12302E") if v < -.8 else 0) * (.8 if m < 8 else 0)
     pool("acid", L.ACID, 20.5, float(L.height(*L.ACID)) + 1.5, acid, 0, 0); pool("oil", L.OIL, 9.5, None, oil, .1, 1.3); pool("oil", (34, -43), 5, None, oil, .12, 4)
     return P
 
@@ -631,7 +681,7 @@ def place():
     for i in range(58):
         a = i / 58 * 6.283 + r(-.04, .04); q = foot(a, r(1.27, 1.7)); x, y = math.cos(a) * q, math.sin(a) * q
         if abs(x) < 30 and y > 0 or any(math.hypot(x - u, y - v) < w * .8 for u, v, w in giants): continue
-        put(["tree_a", "pine_a", "tree_b", "pine_b"][i % 4], x, y, float(L.height(x, y)) + r(3, 22), r(0, 360), r(1.3, 2.1), solid=False)
+        put(["tree_a", "pine_a", "tree_b", "pine_b"][i % 4], x, y, float(L.height(x, y)) - 1, r(0, 360), r(1.6, 2.5), solid=False)
     for i in range(80):
         a = i * 2.4; d = 205 + i * 2.6; x, y = math.cos(a) * d, math.sin(a) * d; put(["tree_c", "pine_a", "tree_c", "pine_b"][i % 4], x, y, float(L.height(x, y)) - 1, r(0, 360), r(1.7, 2.7), solid=False)
     for i in range(15): a = i / 15 * 6.283 + .2; d = r(260, 370); put("giant", math.cos(a) * d, math.sin(a) * d, -8, r(0, 360), r(1.7, 2.4))
@@ -650,10 +700,15 @@ def place():
         if k in ("bush", "bush_plum") and (e < .88 or d < 2.5): k = "grass_b"
         if math.hypot(x - L.OIL[0], y - L.OIL[1]) < 11.5 or math.hypot(x - 34, y + 43) < 6: continue
         put(k, x, y, yaw=r(0, 360), scale=r(.75, 1.3)); N += 1
+    N = 0
+    while N < 620:
+        x, y = r(-L.RX, L.RX), r(-L.RY, L.RY)
+        if L.edge(x, y) > 1.02 or L.road(x, y) > .6 or math.hypot(x - L.ACID[0], y - L.ACID[1]) < 24 or math.hypot(x - L.OIL[0], y - L.OIL[1]) < 11 or not clear(x, y, .2): continue
+        t = L.track(x, y); put("pebbles" if t > -1.5 and r(0, 1) < .75 else "clover" if t < -1.5 and r(0, 1) < .6 else "litter", x, y, yaw=r(0, 360), scale=r(.6, 1) if t > -1.5 else r(.9, 1.6)); N += 1
     for i in range(13): a = i * 1.05; put("bubbles", L.ACID[0] + math.cos(a) * r(3, 17), L.ACID[1] + math.sin(a) * r(3, 17), float(L.height(*L.ACID)) + 1.45, r(0, 360), r(.6, 1.2))
 
-ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Rock", "wood": "Wood", "bark": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Fabric", "leaf": "SmoothPlastic",
-          "earth": "Sand", "grass": "Sand", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "Glass", "glass": "Glass", "oil": "SmoothPlastic"}
+ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Concrete", "wood": "Wood", "bark": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Fabric", "leaf": "Concrete",
+          "earth": "Concrete", "grass": "Concrete", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "Glass", "glass": "Glass", "oil": "SmoothPlastic"}
 def write(out="out"):
     """Roblox axes: x, z up as y, -y as z. Each mesh is centred on its own box."""
     os.makedirs(out, exist_ok=True); [os.remove(f"{out}/{f}") for f in os.listdir(out) if f.endswith(".tri")]
@@ -675,8 +730,12 @@ def write(out="out"):
         for f, mid, size in cache[n]:
             q = mid * p["scale"]; pos = (x + q[0] * ca + q[2] * sa, z + q[1], -y - q[0] * sa + q[2] * ca)
             parts.append(dict(mesh=f, piece=n, pos=[round(float(v), 3) for v in pos], yaw=round(p["yaw"], 2), tint=round(p.get("tint", 1), 3), size=[round(float(v) * p["scale"], 3) for v in size], solid=bool(p["solid"]))); tris += meshes[f]["tris"]
+    FIRES = []
+    for p in PUT:
+        for P, at, h in fires:
+            if P is MADE.get(p["piece"]) and h > 3: a = math.radians(p["yaw"]); k = p["scale"]; FIRES.append([round(float(v), 2) for v in (p["at"][0] + (at[0] * math.cos(a) - at[1] * math.sin(a)) * k, p["at"][2] + at[2] * k, -(p["at"][1] + (at[0] * math.sin(a) + at[1] * math.cos(a)) * k), h * k)])
     xs = list(range(-128, 129, 4)); H = [[round(float(L.height(x, y)), 2) for y in xs] for x in xs]
-    json.dump(dict(materials=ROBLOX, meshes=meshes, parts=parts, boxes={k: [*v, float(L.height(v[0], v[1]))] for k, v in L.BOXES.items()}, heights=dict(start=-128, step=4, z=H), size=[L.RX, L.RY], lights=lights,
+    json.dump(dict(materials=ROBLOX, meshes=meshes, parts=parts, boxes={k: [*v, float(L.height(v[0], v[1]))] for k, v in L.BOXES.items()}, heights=dict(start=-128, step=4, z=H), size=[L.RX, L.RY], lights=lights, fires=FIRES,
         enemies=[[x, float(L.height(x, y)), -y] for x, y in L.ENEMY_SPAWNS], spawn=[L.SPAWN[0], float(L.height(*L.SPAWN)), -L.SPAWN[1]]), open(f"{out}/scene.json", "w"))
     print(len(meshes), "meshes", len(parts), "parts", tris, "triangles", sum(m["tris"] for m in meshes.values()), "unique")
 
