@@ -239,8 +239,10 @@ If the first and third marks both fail after one round of tuning, stop or change
 |---|---|
 | Everyone walks to one door, and that is the ready check | No extra screen between floors |
 | Rewards by floor: spell, wand slot, spell, heal, spell | The doc didn't name them |
-| Loot waits until nobody is down | A menu shouldn't cost a rescue |
+| Loot waits until nobody is down, and wands can't be changed while someone is | A menu shouldn't cost or stretch a rescue |
 | Whoever is out, or whose checkpoint is too low, stays and watches | Nobody skips floors |
+| Whoever joins after a floor is cleared gets nothing for that floor | They missed the fight |
+| When two players help, the one who started the revive gets the credit | Only their 3 seconds count |
 | Joining after floor 1 of a set of five earns loot but no checkpoint | Same rule as for fallen players |
 | Return shows a screen, and checkpoints and cards last until you leave the server | Stand-ins until the Sanctuary and saving exist |
 | Floors 6 and up reuse the waves of floors 1 to 5 | Stand-in until there are more themes |
