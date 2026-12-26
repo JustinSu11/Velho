@@ -1,0 +1,31 @@
+# Four floor types
+
+One original design per floor type, made from what real
+Sword Art Online stills of that type have in common.
+Concept pictures only: nothing here is in the game yet.
+
+| Type | Biome | Feel |
+|---|---|---|
+| Sanctuary | giant tree stump town | round, bright, full of people |
+| Fight | Crystal Caverns | one idea to the limit, you are tiny |
+| Boss | Alchemist's Laboratory | bare ring of flames in the dark |
+| Checkpoint | Floating Citadel | sudden calm, one gate |
+
+Blue light always means a gate, so you are safe. Fight
+and boss floors never use it.
+
+Sources and full notes per type:
+https://claude.ai/artifact/9NtS2Ep4CqApwqsWRpE7ZT
+
+## Build
+
+    pip install bpy
+    python build.py sanctuary|fight|boss|checkpoint clay|color|final
+
+Pictures and the .blend land in `out/` (not in git).
+
+## Checked and not checked
+
+- The main path on the fight floor has no step above
+  0.2 studs (checked in Blender, creatures ignored).
+- Not checked: Roblox import, frame rate, phones, fights.
