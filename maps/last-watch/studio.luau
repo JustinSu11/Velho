@@ -96,11 +96,16 @@ for _, info in scene.parts do
 	end
 	local p = made:Clone()
 	p.Name = info.mesh
+	p.Color = Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
 	p.CanCollide = info.solid and HARD[mat] == true
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
-	if string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
+	if mat == "oil" or mat == "water" then
+		p.Reflectance = 0.18
+	end
+	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
+	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
 		p.CastShadow = false
 	end
 	p.Parent = art
@@ -132,12 +137,13 @@ for i = 1, #H - 1 do
 		block(Vector3.new(right.Magnitude + 0.3, 2, back.Magnitude + 0.3), cf * CFrame.new(0, -0.85, 0))
 	end
 end
-for k = 0, 47 do
-	local a = k / 48 * 2 * math.pi
-	local far = (math.abs(math.cos(a) / 64) ^ 3 + math.abs(math.sin(a) / 62) ^ 3) ^ (-1 / 3) * 1.02
+for k = 0, 63 do
+	local a = k / 64 * 2 * math.pi
+	local far = (math.abs(math.cos(a) / scene.size[1]) ^ 3 + math.abs(math.sin(a) / scene.size[2]) ^ 3) ^ (-1 / 3)
+		* 1.02
 	local at = Vector3.new(math.cos(a) * far, 30, -math.sin(a) * far)
-	if not (at.Z < 0 and math.abs(at.X) < 8) then
-		block(Vector3.new(10.5, 80, 1), CFrame.lookAt(at, Vector3.new(0, 30, 0)))
+	if not (at.Z < 0 and math.abs(at.X) < 14) then
+		block(Vector3.new(14, 80, 1), CFrame.lookAt(at, Vector3.new(0, 30, 0)))
 	end
 end
 local spawnPad = Instance.new("SpawnLocation")
@@ -190,28 +196,61 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.ClockTime = 9.6
+L.ClockTime = 10.6
 L.GeographicLatitude = -28
 L.Brightness = 3
-L.Ambient = Color3.fromRGB(70, 104, 104)
-L.OutdoorAmbient = Color3.fromRGB(112, 156, 150)
+L.Ambient = Color3.fromRGB(96, 128, 126)
+L.OutdoorAmbient = Color3.fromRGB(138, 172, 164)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.2
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
-fx("Atmosphere", {
-	Density = 0.4,
-	Offset = 0.05,
-	Color = Color3.fromRGB(150, 206, 192),
-	Decay = Color3.fromRGB(70, 130, 126),
-	Glare = 0.2,
-	Haze = 2.2,
-}, Lighting)
+-- Plain fog, and a dome in nearly the same color: far things melt into the sky.
+L.FogColor = Color3.fromRGB(132, 182, 172)
+L.FogStart = 40
+L.FogEnd = 560
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.12, Contrast = 0.12, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.04, Contrast = 0.08, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
+
+do
+	local dome = AssetService:CreateEditableMesh()
+	local down = dome:AddNormal(-Vector3.yAxis)
+	local rings: { { number } } = {}
+	local tones: { number } = {}
+	for i = 0, 8 do
+		local a = math.rad(i * 11.25)
+		rings[i + 1] = {}
+		tones[i + 1] = dome:AddColor(Color3.fromRGB(132, 182, 172):Lerp(Color3.fromRGB(72, 134, 138), i / 8), 1)
+		for k = 0, 31 do
+			local b = k / 32 * 2 * math.pi
+			rings[i + 1][k + 1] = dome:AddVertex(
+				Vector3.new(math.cos(b) * math.cos(a) * 760, math.sin(a) * 460 - 60, math.sin(b) * math.cos(a) * 760)
+			)
+		end
+	end
+	for i = 1, 8 do
+		for k = 1, 32 do
+			local m = k % 32 + 1
+			for _, t in { { i, k, i, m, i + 1, m }, { i, k, i + 1, m, i + 1, k } } do
+				local face = dome:AddTriangle(rings[t[1]][t[2]], rings[t[3]][t[4]], rings[t[5]][t[6]])
+				dome:SetFaceNormals(face, { down, down, down })
+				dome:SetFaceColors(face, { tones[t[1]], tones[t[3]], tones[t[5]] })
+			end
+		end
+	end
+	local _, content = AssetService:CreateDataModelContentAsync(Content.fromObject(dome))
+	local sky = AssetService:CreateMeshPartAsync(content)
+	sky.Name = "SkyDome"
+	sky.Anchored, sky.CanCollide, sky.CanQuery, sky.CanTouch, sky.CastShadow = true, false, false, false, false
+	sky.DoubleSided = true
+	sky.Material = Enum.Material.Neon
+	sky.Color = Color3.new(1, 1, 1)
+	sky.Position = Vector3.new(0, 90, 0)
+	sky.Parent = root
+end
 
 local air = folder("Air")
 local function anchor(at: Vector3, size: Vector3?): Part
@@ -226,24 +265,14 @@ local function anchor(at: Vector3, size: Vector3?): Part
 		CFrame = CFrame.new(at),
 	}, air)
 end
-local WARM, SICK = Color3.fromRGB(255, 158, 66), Color3.fromRGB(178, 255, 70)
-for _, l in
-	{
-		{ Vector3.new(0, 62, -66), WARM, 60, 5 },
-		{ Vector3.new(0, 7, -62), WARM, 34, 4 },
-		{ Vector3.new(0, 8, -53), WARM, 30, 2 },
-		{ Vector3.new(-7.8, 7, -54), WARM, 16, 2 },
-		{ Vector3.new(7.8, 7, -54), WARM, 16, 2 },
-		{ Vector3.new(31, 3, -9), SICK, 34, 3 },
-		{ Vector3.new(41, 11, -14), SICK, 24, 2 },
-	}
-do
-	fx("PointLight", { Color = l[2], Range = l[3], Brightness = l[4], Shadows = false }, anchor(l[1] :: Vector3))
-end
-for _, p in art:GetChildren() do
-	if p:IsA("BasePart") and p.Name == "post_lit_fire" then
-		fx("PointLight", { Color = WARM, Range = 20, Brightness = 2, Shadows = false }, p)
-	end
+local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
+for _, l in scene.lights do
+	fx("PointLight", {
+		Color = if l.kind == "warm" then WARM else SICK,
+		Range = l.range,
+		Brightness = l.strong,
+		Shadows = false,
+	}, anchor(Vector3.new(l.at[1], l.at[2], l.at[3])))
 end
 local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
@@ -267,15 +296,40 @@ local function motes(at: Vector3, size: Vector3, color: Color3, rate: number, ri
 		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 	}, anchor(at, size))
 end
-motes(Vector3.new(0, 58, -66), Vector3.new(8, 6, 8), WARM, 40, 7, 0.5)
-motes(Vector3.new(0, 7, -56), Vector3.new(10, 10, 6), WARM, 12, 1.5, 0.25)
-motes(Vector3.new(31, 3, -9), Vector3.new(20, 4, 20), SICK, 22, 2.5, 0.35)
-motes(Vector3.new(0, 12, 0), Vector3.new(110, 20, 110), Color3.fromRGB(236, 255, 206), 50, 0.6, 0.22)
+motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.8)
+motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
+motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 40, 2.5, 0.4)
+motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.26)
+
+-- sun shafts: thin layers of growing width, so the edge is soft
+for _, sh in { { -60, -30, 24 }, { 66, 58, 22 }, { 0, -4, 30 }, { 30, -70, 18 }, { -84, 4, 16 } } do
+	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
+	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
+	local a0, a1 = fx("Attachment", {}, top), fx("Attachment", {}, foot)
+	for layer = 1, 8 do
+		fx("Beam", {
+			Attachment0 = a0,
+			Attachment1 = a1,
+			Width0 = sh[3] * 0.7 * layer / 8,
+			Width1 = sh[3] * 1.4 * layer / 8,
+			FaceCamera = true,
+			LightEmission = 0.5,
+			LightInfluence = 0,
+			Color = ColorSequence.new(Color3.fromRGB(255, 244, 206)),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.965),
+				NumberSequenceKeypoint.new(0.8, 0.97),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, top)
+	end
+end
 
 local cam = workspace.CurrentCamera
 if cam then
 	cam.FieldOfView = 70
-	cam.CFrame = CFrame.lookAt(Vector3.new(0, scene.spawn[2] + 4.6, 57), Vector3.new(0, 14, -40))
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, scene.spawn[2] + 4.6, 100), Vector3.new(0, 14, -40))
 end
 local tris = 0
 for _, info in scene.parts do
