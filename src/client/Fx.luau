@@ -1,3 +1,4 @@
+--!nonstrict
 -- Effects and placeholder sounds. A burst is built in layers: bright core,
 -- colored body, dark smoke behind it, streaking sparks, smoke tail and a light.
 -- (The mark it leaves on the world is the material simulation's job.)
@@ -51,11 +52,15 @@ end
 local function emitter(parent: Instance, props): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Rate = 0
-	for k, v in props do (e :: any)[k] = v end
+	for k, v in props do
+		(e :: any)[k] = v
+	end
 	e.Parent = parent
 	return e
 end
-local function fade(a: number, b: number) return NumberSequence.new(a, b) end
+local function fade(a: number, b: number)
+	return NumberSequence.new(a, b)
+end
 
 local bursts, nextBurst = {}, 1
 for i = 1, 14 do
@@ -64,10 +69,39 @@ for i = 1, 14 do
 	light.Brightness = 0
 	light.Parent = core
 	bursts[i] = {
-		core = core, light = light, t = 1, scale = 1,
-		smoke = emitter(core, { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(25, 22, 28)), Transparency = fade(0.45, 1), Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 4, 0), ZOffset = -0.5 }),
-		body = emitter(core, { Texture = "rbxasset://textures/particles/fire_main.dds", LightEmission = 0.7, Transparency = fade(0.1, 1), Lifetime = NumberRange.new(0.2, 0.4), Speed = NumberRange.new(4, 9), SpreadAngle = Vector2.new(180, 180) }),
-		sparks = emitter(core, { Texture = "rbxasset://textures/particles/sparkles_main.dds", LightEmission = 1, Size = fade(0.35, 0), Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(14, 26), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -45, 0), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.5) }),
+		core = core,
+		light = light,
+		t = 1,
+		scale = 1,
+		smoke = emitter(core, {
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(25, 22, 28)),
+			Transparency = fade(0.45, 1),
+			Lifetime = NumberRange.new(0.6, 1.1),
+			Speed = NumberRange.new(1, 4),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, 4, 0),
+			ZOffset = -0.5,
+		}),
+		body = emitter(core, {
+			Texture = "rbxasset://textures/particles/fire_main.dds",
+			LightEmission = 0.7,
+			Transparency = fade(0.1, 1),
+			Lifetime = NumberRange.new(0.2, 0.4),
+			Speed = NumberRange.new(4, 9),
+			SpreadAngle = Vector2.new(180, 180),
+		}),
+		sparks = emitter(core, {
+			Texture = "rbxasset://textures/particles/sparkles_main.dds",
+			LightEmission = 1,
+			Size = fade(0.35, 0),
+			Lifetime = NumberRange.new(0.3, 0.6),
+			Speed = NumberRange.new(14, 26),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -45, 0),
+			Orientation = Enum.ParticleOrientation.VelocityParallel,
+			Squash = NumberSequence.new(1.5),
+		}),
 	}
 end
 
@@ -86,7 +120,9 @@ function Fx.burst(pos: Vector3, color: Color3, scale: number)
 	b.smoke:Emit(math.ceil(3 * scale))
 	b.body:Emit(math.ceil(5 * scale))
 	b.sparks:Emit(math.ceil(5 * scale))
-	if scale >= 2.5 then Fx.shake = 0.8 end
+	if scale >= 2.5 then
+		Fx.shake = 0.8
+	end
 end
 
 -- A few moving lights and flame emitters that jump between burning cells.
@@ -98,7 +134,20 @@ for i = 1, 6 do
 	light.Range = 18
 	light.Brightness = 0
 	light.Parent = p
-	flames[i] = { part = p, light = light, fire = emitter(p, { Texture = "rbxasset://textures/particles/fire_main.dds", LightEmission = 0.8, Color = ColorSequence.new(Color3.fromRGB(255, 170, 60), Color3.fromRGB(200, 40, 20)), Size = fade(1.6, 0.2), Transparency = fade(0.2, 1), Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(4, 7), Acceleration = Vector3.new(0, 6, 0) }) }
+	flames[i] = {
+		part = p,
+		light = light,
+		fire = emitter(p, {
+			Texture = "rbxasset://textures/particles/fire_main.dds",
+			LightEmission = 0.8,
+			Color = ColorSequence.new(Color3.fromRGB(255, 170, 60), Color3.fromRGB(200, 40, 20)),
+			Size = fade(1.6, 0.2),
+			Transparency = fade(0.2, 1),
+			Lifetime = NumberRange.new(0.4, 0.8),
+			Speed = NumberRange.new(4, 7),
+			Acceleration = Vector3.new(0, 6, 0),
+		}),
+	}
 end
 
 function Fx.fires(cells: { Vector3 })
@@ -128,7 +177,8 @@ function Fx.marks(list)
 		end
 		local up, tall = CFrame.Angles(0, 0, math.pi / 2), 0.3 + m.left * 5 -- a cylinder's long side is X
 		local disc = markParts[i][POSTS + 1]
-		disc.Size, disc.CFrame, disc.Transparency = Vector3.new(0.12, m.r * 2, m.r * 2), CFrame.new(m.pos + Vector3.new(0, 0.08, 0)) * up, 0.35
+		disc.Size, disc.CFrame, disc.Transparency =
+			Vector3.new(0.12, m.r * 2, m.r * 2), CFrame.new(m.pos + Vector3.new(0, 0.08, 0)) * up, 0.35
 		for k = 1, POSTS do
 			local turn, post = (k + 0.5) / POSTS * 2 * math.pi, markParts[i][k]
 			post.Size, post.Transparency = Vector3.new(tall, 0.1, 0.1), 0.3
@@ -136,7 +186,9 @@ function Fx.marks(list)
 		end
 	end
 	for i = #list + 1, #markParts do
-		for _, p in markParts[i] do p.Transparency = 1 end
+		for _, p in markParts[i] do
+			p.Transparency = 1
+		end
 	end
 end
 

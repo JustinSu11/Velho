@@ -1,24 +1,8 @@
+--!nonstrict
 -- Runs the climb for everyone in this server: one shared tower and fight, personal
 -- loot and checkpoints, and one door that everyone walks to when ready. Players' devices only send where they aim and what
 -- they pick, and draw what comes back.
---
--- Remotes, all in ReplicatedStorage.Net:
---   Room  (server to player, in order) first argument says what it is:
---     "room"   info, cells     a new room, see roomInfo below
---     "cells"  buffer          cells that changed (Sync)
---     "events" list            what World:step returned
---     "loot"   info            floor cleared: time, bonus, best, spells to pick from (choices)
---                              and the checkpoint you can return from, if any
---     "gear"   wands, bag      the server's version of your wands
---     "door"   next            { floor, kind, reward } behind the door
---     "atDoor" here, needed    how many players stand at it
---     "home"   floor           you returned, and would start on this floor
---     "over"   returned, floor, start   the climb ended on floor, the next begins on start
---     "full"                   no place left, you join when someone leaves
---   Snap  (server to player, may get lost) where everyone is (Snap)
---   Aim   (player to server, may get lost) room, look direction, held, clicks, wand, who you're reviving
---   Act   (player to server, in order) "hello", "pick" i, "edit", "gear" wands bag,
---         "climb" keepGoing, "again", "stress"
+-- The messages it sends and receives are listed in Remotes/Net.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,7 +17,9 @@ local Sync = require(Shared:WaitForChild("Sync"))
 local Tower = require(Shared:WaitForChild("Tower"))
 local Wand = require(Shared:WaitForChild("Wand"))
 local World = require(Shared:WaitForChild("World"))
+local Net = require(script:WaitForChild("Remotes"):WaitForChild("Net"))
 local NET = Config.NET
+local toRoom, toSnap = Net.toRoom, Net.toSnap
 local X, Z = Config.ROOM_X, Config.ROOM_Z
 local DOOR_X = 1 + X / 2
 
@@ -56,19 +42,6 @@ spawnPoint.Transparency = 1
 spawnPoint.Duration = 0
 spawnPoint.Parent = workspace
 
--- ---------- remotes ----------
-local net = Instance.new("Folder")
-net.Name = "Net"
-local function remote(class: string, name: string): any
-	local r = Instance.new(class)
-	r.Name = name
-	r.Parent = net
-	return r
-end
-local toRoom, toSnap = remote("RemoteEvent", "Room"), remote("UnreliableRemoteEvent", "Snap")
-local onAct, onAim = remote("RemoteEvent", "Act"), remote("UnreliableRemoteEvent", "Aim")
-net.Parent = ReplicatedStorage
-
 -- ---------- state ----------
 -- people: player -> what they keep between climbs (wands, bag, checkpoint, best,
 -- materials) and where they are now (aim, clicks, arrived, choices, menu, ...).
@@ -81,10 +54,14 @@ local roomId, seq = 0, 0
 local sinceSnap, sinceCells, stepMs, packMs, statsAt = 0, 0, 0, 0, 0
 
 local function tell(...)
-	for player in people do toRoom:FireClient(player, ...) end
+	for player in people do
+		toRoom:FireClient(player, ...)
+	end
 end
 
-local function bodyOf(player: Player) return run.world.players[player.UserId] end
+local function bodyOf(player: Player)
+	return run.world.players[player.UserId]
+end
 
 local function newPerson()
 	return { bag = {}, checkpoint = 0, materials = 0, best = {}, arrived = false } :: any
@@ -113,7 +90,11 @@ end
 
 local function count(state: string): number
 	local n = 0
-	for _, b in run.world.order do if b.state == state then n += 1 end end
+	for _, b in run.world.order do
+		if b.state == state then
+			n += 1
+		end
+	end
 	return n
 end
 
@@ -125,20 +106,35 @@ local function roomInfo(player: Player)
 	end
 	local b, p = world.players[player.UserId], people[player]
 	return {
-		id = roomId, name = world.name, floor = world.depth, seed = run.seed, enemies = kinds, elites = elites,
-		x = b.x, z = b.z, wands = b.wands, bag = p.bag, late = p.late, home = p.home, watching = b.state == "out",
+		id = roomId,
+		name = world.name,
+		floor = world.depth,
+		seed = run.seed,
+		enemies = kinds,
+		elites = elites,
+		x = b.x,
+		z = b.z,
+		wands = b.wands,
+		bag = p.bag,
+		late = p.late,
+		home = p.home,
+		watching = b.state == "out",
 	}
 end
 
 local function enterFloor()
 	local old, room = run.world, run.tower:next()
 	local world = World.new(room.kind, room.floor)
-	if room.depth == 1 then run.fallen = {} end
+	if room.depth == 1 then
+		run.fallen = {}
+	end
 	roomId += 1
 	run.world, run.result, run.door, run.atDoor, run.doorAt, run.clearedAt = world, nil, nil, "", nil, nil
 	run.loadBy, run.openedAt = os.clock() + NET.LOAD_SECONDS, os.clock()
 	for player, p in people do
-		if p.choices then table.insert(p.bag, p.choices[1]) end -- never picked, so keep the first
+		if p.choices then
+			table.insert(p.bag, p.choices[1])
+		end -- never picked, so keep the first
 		p.arrived, p.choices, p.menu, p.deciding = false, nil, false, false
 		local b = old and old.players[player.UserId]
 		if not mayClimb(player, p) then
@@ -152,13 +148,17 @@ local function enterFloor()
 	end
 	local data
 	data, run.seen = Sync.full(world.sim)
-	for player in people do toRoom:FireClient(player, "room", roomInfo(player), data) end
+	for player in people do
+		toRoom:FireClient(player, "room", roomInfo(player), data)
+	end
 end
 
 -- The group starts above the lowest checkpoint here, so nobody skips a floor.
 local function firstFloor(): number
 	local lowest = math.huge
-	for _, p in people do lowest = math.min(lowest, p.checkpoint) end
+	for _, p in people do
+		lowest = math.min(lowest, p.checkpoint)
+	end
 	return lowest + 1
 end
 
@@ -166,21 +166,32 @@ local function startRun()
 	run = { seed = math.random(1, 999999), fallen = {} }
 	math.randomseed(run.seed)
 	run.tower = Tower.new(firstFloor() - 1)
-	for _, p in people do p.home = false end
+	for _, p in people do
+		p.home = false
+	end
 	enterFloor()
 end
 
 local function finish(returned: boolean)
 	run.over = { returned = returned, floor = run.world.depth }
-	for player, p in people do toRoom:FireClient(player, "over", returned or p.home == true, run.over.floor, firstFloor()) end
+	for player, p in people do
+		toRoom:FireClient(player, "over", returned or p.home == true, run.over.floor, firstFloor())
+	end
 end
 
 -- ---------- joining and leaving ----------
 local function join(player: Player)
-	if people[player] or player.Parent ~= Players then return end
+	if people[player] or player.Parent ~= Players then
+		return
+	end
 	local here = 0
-	for _ in people do here += 1 end
-	if here >= World.MAX_PLAYERS then toRoom:FireClient(player, "full"); return end
+	for _ in people do
+		here += 1
+	end
+	if here >= World.MAX_PLAYERS then
+		toRoom:FireClient(player, "full")
+		return
+	end
 	local p = newPerson()
 	if not run then
 		people[player] = p
@@ -189,24 +200,38 @@ local function join(player: Player)
 	end
 	-- Bring the others up to date first, or they would miss these changes.
 	local changed = Sync.changes(run.world.sim, run.seen)
-	if changed then tell("cells", changed) end
+	if changed then
+		tell("cells", changed)
+	end
 	people[player] = p
 	p.late = run.tower.room.depth > 1 or run.world.cleared
 	local b = freshBody(p)
-	if not mayClimb(player, p) or run.over then sitOut(b) end
+	if not mayClimb(player, p) or run.over then
+		sitOut(b)
+	end
 	p.wands = run.world:addPlayer(player.UserId, b).wands
 	toRoom:FireClient(player, "room", roomInfo(player), (Sync.full(run.world.sim)))
-	if run.door then toRoom:FireClient(player, "door", run.door) end
-	if run.over then toRoom:FireClient(player, "over", run.over.returned, run.over.floor, firstFloor()) end
+	if run.door then
+		toRoom:FireClient(player, "door", run.door)
+	end
+	if run.over then
+		toRoom:FireClient(player, "over", run.over.returned, run.over.floor, firstFloor())
+	end
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	if not people[player] then return end
+	if not people[player] then
+		return
+	end
 	people[player] = nil
 	run.world:removePlayer(player.UserId)
-	if not next(people) then run = nil end
+	if not next(people) then
+		run = nil
+	end
 	for _, other in Players:GetPlayers() do -- someone may be waiting for a place
-		if other ~= player and not people[other] then join(other) end
+		if other ~= player and not people[other] then
+			join(other)
+		end
 	end
 end)
 
@@ -218,7 +243,9 @@ local function floorCleared()
 	run.result = run.tower:clear(run.world.players)
 	for player, p in people do
 		local b = bodyOf(player)
-		if run.tower.room.boss and b.state ~= "out" and not p.late then p.checkpoint = math.max(p.checkpoint, run.result.floor) end
+		if run.tower.room.boss and b.state ~= "out" and not p.late then
+			p.checkpoint = math.max(p.checkpoint, run.result.floor)
+		end
 	end
 end
 
@@ -227,7 +254,9 @@ local function giveLoot()
 	local room, result = run.tower.room, run.result
 	for player, p in people do
 		local b = bodyOf(player)
-		if b.state ~= "up" then continue end
+		if b.state ~= "up" then
+			continue
+		end
 		p.menu = true
 		p.deciding = room.boss and p.checkpoint >= result.floor
 		p.materials += result.bonus
@@ -239,7 +268,9 @@ local function giveLoot()
 		else
 			local pool = table.clone(Wand.Order)
 			p.choices = {}
-			for i = 1, 3 do p.choices[i] = table.remove(pool, math.random(#pool)) end
+			for i = 1, 3 do
+				p.choices[i] = table.remove(pool, math.random(#pool))
+			end
 		end
 		-- Times only compare on the same floor and layout with as many climbers.
 		local key = room.floor .. " " .. room.kind .. " " .. run.climbers
@@ -247,8 +278,12 @@ local function giveLoot()
 		p.best[key] = math.min(best or math.huge, result.seconds)
 		toRoom:FireClient(player, "gear", b.wands, p.bag)
 		toRoom:FireClient(player, "loot", {
-			floor = result.floor, seconds = result.seconds, bonus = result.bonus, best = best,
-			choices = p.choices, checkpoint = if p.deciding then result.floor else nil,
+			floor = result.floor,
+			seconds = result.seconds,
+			bonus = result.bonus,
+			best = best,
+			choices = p.choices,
+			checkpoint = if p.deciding then result.floor else nil,
 		})
 	end
 	local after = run.tower:next()
@@ -262,16 +297,30 @@ local function checkDoor()
 	local here, needed, climbing = 0, 0, false
 	for player, p in people do
 		local b = bodyOf(player)
-		if b.state == "down" then return end
+		if b.state == "down" then
+			return
+		end
 		if b.state == "up" then
 			needed += 1
-			if p.arrived and not p.menu and b.z > Z - 2.5 and b.y < 6 and math.abs(b.x - DOOR_X) < 3.5 then here += 1 end
+			if p.arrived and not p.menu and b.z > Z - 2.5 and b.y < 6 and math.abs(b.x - DOOR_X) < 3.5 then
+				here += 1
+			end
 		end
-		if mayClimb(player, p) then climbing = true end
+		if mayClimb(player, p) then
+			climbing = true
+		end
 	end
-	if here == 0 then run.doorAt = nil else run.doorAt = run.doorAt or os.clock() end
+	if here == 0 then
+		run.doorAt = nil
+	else
+		run.doorAt = run.doorAt or os.clock()
+	end
 	if here > 0 and (here == needed or os.clock() - run.doorAt > NET.DOOR_SECONDS) then
-		if climbing then enterFloor() else finish(true) end -- only latecomers left, who must start lower
+		if climbing then
+			enterFloor()
+		else
+			finish(true)
+		end -- only latecomers left, who must start lower
 		return
 	end
 	local now = here .. " " .. needed
@@ -284,22 +333,30 @@ end
 -- ---------- what players send ----------
 -- New wands must hold exactly the cards the player already owns.
 local function sameCards(b, bag, wands: any, newBag: any): boolean
-	if type(wands) ~= "table" or type(newBag) ~= "table" or #newBag > 200 then return false end
+	if type(wands) ~= "table" or type(newBag) ~= "table" or #newBag > 200 then
+		return false
+	end
 	local left = {}
-	local function count(list, by: number)
+	local function tally(list, by: number)
 		for i = 1, #list do
 			local id = list[i] or "" -- an empty slot is fine anywhere
 			left[id] = (left[id] or 0) + by
 		end
 	end
-	count(bag, 1)
-	count(newBag, -1)
+	tally(bag, 1)
+	tally(newBag, -1)
 	for i, w in b.wands do
-		if type(wands[i]) ~= "table" or #wands[i] ~= #w.cards then return false end
-		count(w.cards, 1)
-		count(wands[i], -1)
+		if type(wands[i]) ~= "table" or #wands[i] ~= #w.cards then
+			return false
+		end
+		tally(w.cards, 1)
+		tally(wands[i], -1)
 	end
-	for id, n in left do if id ~= "" and n ~= 0 then return false end end
+	for id, n in left do
+		if id ~= "" and n ~= 0 then
+			return false
+		end
+	end
 	return true
 end
 
@@ -308,20 +365,31 @@ local function setGear(player: Player, p, wands: any, newBag: any)
 	-- The next room can start while someone is still editing, so allow a moment for that.
 	if (run.world.cleared or os.clock() - run.openedAt < 2) and sameCards(b, p.bag, wands, newBag) then
 		for i, w in b.wands do
-			for k = 1, #w.cards do w.cards[k] = wands[i][k] or false end
+			for k = 1, #w.cards do
+				w.cards[k] = wands[i][k] or false
+			end
 			w.pointer = 1
 		end
 		p.bag = {}
-		for i = 1, #newBag do if newBag[i] then table.insert(p.bag, newBag[i]) end end
+		for i = 1, #newBag do
+			if newBag[i] then
+				table.insert(p.bag, newBag[i])
+			end
+		end
 	else
 		toRoom:FireClient(player, "gear", b.wands, p.bag)
 	end
 end
 
-onAct.OnServerEvent:Connect(function(player: Player, what: any, a: any, b: any)
-	if what == "hello" then join(player); return end
+function Net.onAct(player: Player, what: string, a: any, b: any)
+	if what == "hello" then
+		join(player)
+		return
+	end
 	local p = people[player]
-	if not p or not run then return end
+	if not p or not run then
+		return
+	end
 	local world = run.world
 	if what == "pick" then
 		local id = p.choices and p.choices[a]
@@ -330,36 +398,55 @@ onAct.OnServerEvent:Connect(function(player: Player, what: any, a: any, b: any)
 			p.choices = nil
 		end
 	elseif what == "edit" then
-		if run.door and world.players[player.UserId].state == "up" then p.menu = true end
+		if run.door and world.players[player.UserId].state == "up" then
+			p.menu = true
+		end
 	elseif what == "gear" then
 		if not p.choices then
 			p.menu = p.deciding
 			setGear(player, p, a, b)
 		end
 	elseif what == "climb" then
-		if not p.deciding then return end
+		if not p.deciding then
+			return
+		end
 		p.deciding, p.menu = false, false
-		if a == true then return end
+		if a == true then
+			return
+		end
 		p.home = true
 		sitOut(world.players[player.UserId])
-		if count("up") == 0 then finish(true) else toRoom:FireClient(player, "home", p.checkpoint + 1) end
+		if count("up") == 0 then
+			finish(true)
+		else
+			toRoom:FireClient(player, "home", p.checkpoint + 1)
+		end
 	elseif what == "again" then
-		if run.over then startRun() else p.home = false end -- the others are still climbing, so join on the next floor
+		if run.over then
+			startRun()
+		else
+			p.home = false
+		end -- the others are still climbing, so join on the next floor
 	elseif what == "stress" then -- worst case on purpose: dump liquids from the ceiling, then light them
-		if #world.order > 1 and not RunService:IsStudio() then return end -- not onto strangers
+		if #world.order > 1 and not RunService:IsStudio() then
+			return
+		end -- not onto strangers
 		local sim = world.sim
 		sim:blob(14, 13, 24, 5, Sim.OIL)
 		sim:blob(36, 13, 24, 5, Sim.WATER)
 		sim:blob(25, 13, 34, 4, Sim.ACID)
-		task.delay(1.5, function() sim:ignite(14, 2, 24, 4) end)
+		task.delay(1.5, function()
+			sim:ignite(14, 2, 24, 4)
+		end)
 	end
-end)
+end
 
-onAim.OnServerEvent:Connect(function(player: Player, room: any, look: any, held: any, clicks: any, active: any, reviving: any)
+function Net.onAim(player: Player, room: number, aim: any)
 	local p = people[player]
-	if not p or room ~= roomId or typeof(look) ~= "Vector3" or type(clicks) ~= "number" then return end
-	p.aim = { dx = look.X, dy = look.Y, dz = look.Z, active = active, held = held == true, clicks = clicks, room = room, reviving = reviving }
-end)
+	if p and room == roomId then
+		p.aim = aim
+	end
+end
 
 -- Positions come from the character the server sees, not from messages.
 local function readPlayer(player: Player, p)
@@ -367,14 +454,20 @@ local function readPlayer(player: Player, p)
 	local hum = c and c:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local aim = p.aim
-	if not hum or not root or not aim or aim.room ~= roomId then return end
+	if not hum or not root or not aim or aim.room ~= roomId then
+		return
+	end
 	local b = run.world.players[player.UserId]
 	if hum.Health <= 0 then -- reset their character
-		if p.arrived then Status.hurt(b, b.hp, "Gave up") end
+		if p.arrived then
+			Status.hurt(b, b.hp, "Gave up")
+		end
 		return
 	end
 	-- Ignore the old spot until the character has reached the new room's entrance.
-	if not p.arrived and math.abs(root.Position.X - b.x) + math.abs(root.Position.Z - b.z) > 6 then return end
+	if not p.arrived and math.abs(root.Position.X - b.x) + math.abs(root.Position.Z - b.z) > 6 then
+		return
+	end
 	p.arrived = true
 	local legs = if hum.RigType == Enum.HumanoidRigType.R15 then hum.HipHeight + root.Size.Y / 2 else 3
 	aim.x, aim.y, aim.z = root.Position.X, root.Position.Y - legs, root.Position.Z
@@ -392,7 +485,9 @@ local function burning(sim) -- a random handful of burning cells gets real flame
 		if buffer.readu8(sim.grid, i) == Sim.FIRE then
 			seen += 1
 			local slot = if seen <= 6 then seen else math.random(seen)
-			if slot <= 6 then fires[slot] = { i % sim.SZ, i // sim.SY, i // sim.SZ % sim.Z } end
+			if slot <= 6 then
+				fires[slot] = { i % sim.SZ, i // sim.SY, i // sim.SZ % sim.Z }
+			end
 		end
 	end
 	return fires
@@ -403,16 +498,26 @@ local function step(dt: number)
 	local loading, menu = false, false
 	for player, p in people do
 		readPlayer(player, p)
-		if not p.arrived then loading = true end
-		if p.menu then menu = true end
+		if not p.arrived then
+			loading = true
+		end
+		if p.menu then
+			menu = true
+		end
 	end
 	-- Nothing moves while the room loads, someone picks a reward, or the run is over.
-	if run.over or menu or (loading and now < run.loadBy) then return end
+	if run.over or menu or (loading and now < run.loadBy) then
+		return
+	end
 	local t0 = os.clock()
 	local events = world:step(dt)
 	stepMs = math.max(stepMs, (os.clock() - t0) * 1000)
-	if not run.result then run.tower:step(dt) end -- walking to the door is free
-	if #events == 0 then return end
+	if not run.result then
+		run.tower:step(dt)
+	end -- walking to the door is free
+	if #events == 0 then
+		return
+	end
 	tell("events", events)
 	for _, e in events do
 		if e.type == "wipe" then
@@ -426,11 +531,16 @@ local function step(dt: number)
 end
 
 RunService.Heartbeat:Connect(function(dt)
-	if not run then return end
+	if not run then
+		return
+	end
 	step(dt)
 	if run.clearedAt and not run.over then
-		if run.door then checkDoor()
-		elseif os.clock() - run.clearedAt > 1.2 and count("down") == 0 then giveLoot() end
+		if run.door then
+			checkDoor()
+		elseif os.clock() - run.clearedAt > 1.2 and count("down") == 0 then
+			giveLoot()
+		end
 	end
 	sinceCells += dt
 	if sinceCells >= 1 / NET.CELLS_HZ then
@@ -438,14 +548,28 @@ RunService.Heartbeat:Connect(function(dt)
 		local t0 = os.clock()
 		local data = Sync.changes(run.world.sim, run.seen)
 		packMs = math.max(packMs, (os.clock() - t0) * 1000)
-		if data then tell("cells", data) end
+		if data then
+			tell("cells", data)
+		end
 	end
 	sinceSnap += dt
 	if sinceSnap >= 1 / NET.SNAPS_HZ then
 		sinceSnap = 0
 		seq += 1
-		local data = Snap.pack(seq, roomId, run.world, burning(run.world.sim), stepMs, packMs, if run.result then run.result.seconds else run.tower.seconds)
-		for player in people do toSnap:FireClient(player, data) end
-		if os.clock() - statsAt > 1 then statsAt, stepMs, packMs = os.clock(), 0, 0 end -- worst of the last second
+		local data = Snap.pack(
+			seq,
+			roomId,
+			run.world,
+			burning(run.world.sim),
+			stepMs,
+			packMs,
+			if run.result then run.result.seconds else run.tower.seconds
+		)
+		for player in people do
+			toSnap:FireClient(player, data)
+		end
+		if os.clock() - statsAt > 1 then
+			statsAt, stepMs, packMs = os.clock(), 0, 0
+		end -- worst of the last second
 	end
 end)

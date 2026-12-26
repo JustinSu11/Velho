@@ -1,1 +1,1 @@
-{ "lint": { "*": true }, "lintErrors": true }
+{ "languageMode": "strict", "lint": { "*": true }, "lintErrors": true }

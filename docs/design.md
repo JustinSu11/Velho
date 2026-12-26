@@ -233,6 +233,18 @@ If the first and third marks both fail after one round of tuning, stop or change
 - [ ] Armor piece count, rarity bands, slot caps, equip requirements and cooldowns.
 - [ ] Tradable items, crafting costs, market fees and speed bonus thresholds.
 
+**Filled in by an agent, change them freely**
+
+| Choice | Why |
+|---|---|
+| Everyone walks to one door, and that is the ready check | No extra screen between floors |
+| Rewards by floor: spell, wand slot, spell, heal, spell | The doc didn't name them |
+| Loot waits until nobody is down | A menu shouldn't cost a rescue |
+| Whoever is out, or whose checkpoint is too low, stays and watches | Nobody skips floors |
+| Joining after floor 1 of a set of five earns loot but no checkpoint | Same rule as for fallen players |
+| Return shows a screen, and checkpoints and cards last until you leave the server | Stand-ins until the Sanctuary and saving exist |
+| Floors 6 and up reuse the waves of floors 1 to 5 | Stand-in until there are more themes |
+
 ## Sources
 
 - [Noita: a game based on falling sand simulation](https://80.lv/articles/noita-a-game-based-on-falling-sand-simulation/), Petri Purho interview, 80 Level
