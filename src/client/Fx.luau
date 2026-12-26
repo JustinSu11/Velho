@@ -112,21 +112,28 @@ function Fx.fires(cells: { Vector3 })
 	end
 end
 
--- Where an elite's next volley lands: a red disc on the ground, under a thin beam
--- you can see from inside it. The beam shrinks until the volley hits.
+-- Where an elite's next volley lands: a red disc on the ground with thin posts
+-- around its edge, so you notice it from inside too. The posts sink until it hits.
+local POSTS = 4
 local markParts = {}
 function Fx.marks(list)
 	for i, m in list do
 		if not markParts[i] then
-			local disc, beam = anchor(1), anchor(1)
-			disc.Shape, beam.Shape = Enum.PartType.Cylinder, Enum.PartType.Cylinder
-			disc.Color, beam.Color = Color3.fromRGB(255, 60, 40), Color3.fromRGB(255, 60, 40)
-			markParts[i] = { disc, beam }
+			markParts[i] = {}
+			for k = 1, POSTS + 1 do
+				local p = anchor(1)
+				p.Shape, p.Color = Enum.PartType.Cylinder, Color3.fromRGB(255, 60, 40)
+				markParts[i][k] = p
+			end
 		end
-		local disc, beam = markParts[i][1], markParts[i][2]
 		local up, tall = CFrame.Angles(0, 0, math.pi / 2), 0.3 + m.left * 5 -- a cylinder's long side is X
+		local disc = markParts[i][POSTS + 1]
 		disc.Size, disc.CFrame, disc.Transparency = Vector3.new(0.12, m.r * 2, m.r * 2), CFrame.new(m.pos + Vector3.new(0, 0.08, 0)) * up, 0.35
-		beam.Size, beam.CFrame, beam.Transparency = Vector3.new(tall, 0.25, 0.25), CFrame.new(m.pos + Vector3.new(0, tall / 2, 0)) * up, 0.3
+		for k = 1, POSTS do
+			local turn, post = (k + 0.5) / POSTS * 2 * math.pi, markParts[i][k]
+			post.Size, post.Transparency = Vector3.new(tall, 0.1, 0.1), 0.3
+			post.CFrame = CFrame.new(m.pos + Vector3.new(math.cos(turn) * m.r, tall / 2, math.sin(turn) * m.r)) * up
+		end
 	end
 	for i = #list + 1, #markParts do
 		for _, p in markParts[i] do p.Transparency = 1 end

@@ -56,7 +56,7 @@ end
 part(Vector3.new(8, 10, 0.6), Vector3.new(midX, 6, Z + 0.9), Color3.fromRGB(40, 38, 48), Enum.Material.Metal)
 local slab = part(Vector3.new(6, 8, 0.4), Vector3.new(midX, 5, Z + 0.5), Color3.fromRGB(120, 50, 50), Enum.Material.SmoothPlastic)
 local sign = Instance.new("BillboardGui")
-sign.Size, sign.StudsOffsetWorldSpace, sign.AlwaysOnTop, sign.Enabled = UDim2.fromOffset(280, 92), Vector3.new(0, 6, -0.5), true, false
+sign.Size, sign.StudsOffsetWorldSpace, sign.AlwaysOnTop, sign.Enabled = UDim2.fromOffset(280, 92), Vector3.new(0, 6, -0.5), false, false
 sign.Parent = slab
 local label = Instance.new("TextLabel")
 label.Size, label.BackgroundColor3, label.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.fromRGB(16, 14, 22), 0.25
@@ -116,7 +116,7 @@ local function drawDoor()
 	d.sign.Enabled = next ~= nil
 	if next then
 		local def = Rooms.Types[next.kind]
-		d.slab.Color, d.slab.Material = Color3.fromRGB(90, 220, 130), Enum.Material.Neon
+		d.slab.Color, d.slab.Material = Color3.fromRGB(40, 190, 50), Enum.Material.Neon
 		d.label.Text = "Floor " .. next.floor .. ": " .. def.name .. " (" .. def.hint .. ")\n" .. REWARD_TEXT[next.reward]
 			.. (if S.needed and S.needed > 1 then "\n" .. S.atDoor .. " of " .. S.needed .. " here" else "")
 	else
@@ -129,7 +129,7 @@ local function doorHint()
 	if S.mode ~= "play" or not S.door then return end
 	Hud.hint(if S.watching then WATCHING
 		elseif S.needed and S.needed > 1 and S.atDoor > 0 then S.atDoor .. " of " .. S.needed .. " at the door. The group leaves within " .. Config.NET.DOOR_SECONDS .. " seconds."
-		else "Walk to the green door when you're ready. Press " .. KEY .. " to change your wands.")
+		else "Walk to the glowing door when you're ready. Press " .. KEY .. " to change your wands.")
 end
 
 local function backToPlay()

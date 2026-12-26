@@ -105,7 +105,11 @@ function Creatures.update(v, e, now: number)
 		if i <= 4 then p[1].Color = color end
 	end
 	updateTag(v, e)
-	if e.elite and v.label.Text == "" then v.label.Text, v.label.TextColor3 = "ELITE", Color3.fromRGB(255, 150, 70) end
+	if e.elite then
+		local stain = v.label.Text
+		v.label.Text = if stain == "" then "ELITE" else "ELITE  ·  " .. stain
+		if stain == "" then v.label.TextColor3 = Color3.fromRGB(255, 150, 70) end
+	end
 end
 
 function Creatures.remove(v)
