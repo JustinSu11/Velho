@@ -393,6 +393,7 @@ def loft(P, mat, color, rings, top=MOSS, topat=.8, low=.8, cap=True):
     T = []; n = len(rings[0])
     for A, B in zip(rings, rings[1:]):
         for i in range(n): j = (i + 1) % n; T += [[A[i], A[j], B[j]], [A[i], B[j], B[i]]]
+    f = rings[0].mean(0); T += [[rings[0][(i + 1) % n], rings[0][i], f] for i in range(n)]
     if cap: m = rings[-1].mean(0); T += [[rings[-1][i], rings[-1][(i + 1) % n], m] for i in range(n)]
     T = np.array(T); P.add(mat, T, S.paint(T, color, top=top, topat=topat, low=low, vary=.035))
 
@@ -417,9 +418,15 @@ def warden(name, lit):
         loft(P, "stone", MASON * 1.05, [oval(z, rx, ry, 22, .02, y, f) for z, rx, ry, y, f in ((22.5, 7.6, 5.2, .4, -1.2), (23, 7.9, 5.4, .4, -1.2), (27.5, 7.5, 5, .3, -.6), (30.5, 5.8, 4.4, .1, 0), (32.4, 3.6, 3.5, 0, 0))], topat=.62)
         for s in (-1, 1):                                    # arms that carry the bowl
             arm = [(s * 6.6, -.6, 28), (s * 7.6, -3.4, 24), (s * 6.4, -6.6, 20.4), (s * 3.4, -8.6, 19.4)]; tube(P, "stone", MASON * .98, arm, [2.3, 2.5, 2.4, 1.9], 9, .05, top=MOSS, topat=.75)
-            loft(P, "stone", MASON * .94, [np.array([(s * 6.2 + math.cos(a) * w, -5.8 + math.sin(a) * w * .8, z) for a in np.arange(10) * .628]) for z, w in ((12.5, .7), (14, 1.7), (19.5, 2.2))], cap=False)
+            loft(P, "stone", MASON * .94, [np.array([(s * 6.2 + math.cos(a) * w, -5.8 + math.sin(a) * w * .8, z) for a in np.arange(10) * .628]) for z, w in ((9, .25), (10.5, 1), (14.5, 1.75), (20.5, 2.3))], cap=True)
+            for k in range(3): box(P, "stone", MASON * .9, (s * (5.1 + k * 1.05), -7.35 + .25 * k * k * .5, 15.4 - k * .4), (.32, .5, 8 - k), turn(0, 4), b=.1, j=.05, low=1)
             for k in range(4): box(P, "stone", MASON * 1.05, (s * (1.2 + k * .75), -9.9 + k * .16, 19.6), (.62, 1.5, 2.1), turn(0, 24), b=.15, j=.05)
         loft(P, "stone", MASON * .82, [np.array([(math.cos(a) * w, -9.1 + math.sin(a) * w * .85, z) for a in np.arange(14) * .4488]) for z, w in ((18.6, 1.6), (19.6, 3.4), (21.4, 4.6), (22, 4.7), (22, 4), (21, 3.6))])
+        for k in range(9): a = -math.pi / 2 + (k - 4) * .36; box(P, "stone", MASON * .7, (math.cos(a) * 4.45, -9.1 + math.sin(a) * 3.8, 20.6), (1, .5, 1), turn(math.degrees(a) + 90, 0, 45), b=.08, j=.03, low=1)      # carved rim
+        for s in (-1, 1): box(P, "stone", MASON * 1.08, (s * 1.7, -5.15, 11), (1.5, .8, 15.5), turn(0, 4.5, s * 1.5), b=.2, j=.1, low=.75)        # the stole down its front, with the old mark
+        for z in (6.5, 9.5, 12.5):
+            for s in (-1, 1): box(P, "stone", MASON * .6, (s * 1.7, -5.72 + (z - 11) * .075, z), (.75, .3, .75), turn(0, 4.5, 45), b=.05, j=.02, low=1)
+        for k in range(12): a = r(3.3, 6.1); z = r(5, 26); box(P, "stone", MASON * r(.8, .95), (math.cos(a) * (6.9 - z * .05), math.sin(a) * (5.6 - z * .045), z), (r(.6, 1.6), .7, r(.5, 1.6)), turn(math.degrees(a) + 90, 0, r(-30, 30)), b=.2, j=.15, low=1)
         if lit: flame(P, (0, -9.1, 21), 3.4)
         else:
             for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -9.1 + r(-1.6, 1.6), 21.3), (1.8, 1.6, 1.2), 10)
