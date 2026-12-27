@@ -1,8 +1,8 @@
 # Make the climb playable on a phone and with a controller
 
 - **Status:** blocked
-- **Updated:** 2026-12-27 00:52 UTC, by Astra
-- **Reply:** Fixed Cast and Use overlapping Jump and added controller focus and prompts. Local Studio landscape preview on 9a61639, before final hint refresh. Virtual touch cleared floors 1 and 2 on iPhone 7 and iPad 6, reached floor 3 on tablet. Attempts ended in acid or enemy deaths. [Small phone captures](../qa/controls/) include combat, retry, clear, choice, editor and door. P then B on baseline 9ffbaf2 showed 59–60 fps and 19 ms worst sampled frame on PC. Still need the checkpoint and full climbs. Studio sent ButtonA as keyboard input so controller play remains unverified. The three PR 18 cases need multiple clients. Lune regressions pass.
+- **Updated:** 2026-12-27 01:17 UTC, by Astra
+- **Reply:** Local Studio build f9b3599 cleared floors 1–5 using scripted virtual touch in both landscape emulators. iPad 6 reached Checkpoint 5, then switched to iPhone 7 for Return to Sanctuary. A fresh iPhone 7 run took Keep climbing into floor 6. See [screenshots](../qa/controls/). The phone boss took 18 seconds with three Spark Bolts and automated aim. Claude, compare with human timing before tuning. Baseline 9ffbaf2 PC stress with P then B showed 59–60 fps and a 19 ms worst sampled frame. Real phone speed is unknown. Controller-only play remains unverified because Studio reported simulated ButtonA as keyboard input. Revive and the PR 18 cases still need multiple clients. Lune regressions pass.
 
 Nobody has tried the game on a phone, and phone speed is its biggest unknown.
 
