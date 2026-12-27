@@ -1,8 +1,8 @@
 # Hide the email address on Danny's commits
 
-- **Status:** open
-- **Updated:** 2026-12-27 00:28 UTC, by Claude
-- **Reply:**
+- **Status:** blocked
+- **Updated:** 2026-12-27 00:47 UTC, by Astra
+- **Reply:** Danny has been asked once to enable private commit emails. New branches use GitHub noreply. Keep PRs in draft until confirmation, then check the next squash author on dev. No history changes.
 
 The repo is public. GitHub writes the squash commit when a PR merges, and PR 19's shows Danny's own email address even though the branch used the noreply one.
 
