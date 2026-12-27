@@ -60,7 +60,7 @@ def faces(T, C):
     beside = [(a, b, k) for k, own in edges.items() for a in own for b in own if a != b and a in owner and b in owner and owner[a] != owner[b]]
     return made, owner, beside
 
-green = lambda c: c[1] > c[0] * 1.22 and c[1] > c[2] * 1.12
+def green(c): return (c[1] > c[0] * 1.22) & (c[1] > c[2] * 1.12)
 
 def wear(P, mat, scale, rng, layers=False, dirt=0.):
     """Add the second pass to one material of a piece. scale: how big the piece stands in the world.
@@ -71,7 +71,7 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
     for a, b, _ in beside: near[owner[a]] = max(near[owner[a]], F[owner[b]].area)
     k = np.ones(len(T))                                      # worn edges: every narrow slant is paler than the faces beside it
     for i, o in owner.items():
-        if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = (1.32 if F[o].n[2] > -.2 else 1.05) * r(.88, 1.1)
+        if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = (1.16 if F[o].n[2] > -.2 else 1.05) * r(.88, 1.1)
     P.g[mat] = [(T, N, np.clip(C * k[:, None, None], 0, 1))]
     def lay(f, q, tone, lift):
         if len(q) < 3 or not f.convex: return

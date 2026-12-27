@@ -11,7 +11,8 @@ import json, math, os, re, sys
 import numpy as np
 from scipy.spatial import Delaunay, Voronoi
 import layout as L, solid as S
-from wear import wear
+from wear import faces, green, wear
+import paint
 from solid import Piece, rgb, box, beam, tube, rock, leaves, turn, unit
 
 PAVE, MASON, CLIFF = rgb("D8D0B6"), rgb("B9BCAF"), rgb("6C8286")
@@ -779,6 +780,25 @@ def place():
 
 ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Slate", "wood": "Wood", "bark": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Concrete", "leaf": "Concrete",
           "damp": "Slate", "earth": "Ground", "grass": "Concrete", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "Glass", "glass": "Glass", "oil": "SmoothPlastic"}
+ROBLOX |= {"beam": "Wood", "moss": "Grass"}
+# our own painted textures: which one, and how many studs one tile covers
+SKIN = {"stone": ("stone", 12), "pave": ("stone", 14), "damp": ("stone", 14), "rock": ("rock", 24), "wood": ("wood", 7), "beam": ("beam", 7), "bark": ("bark", 11), "earth": ("earth", 13), "grass": ("grass", 9), "leaf": ("leaf", 7), "moss": ("grass", 8)}
+def grain(P):
+    """Textures lie on a part from its three sides, so timber is split by the way its grain runs."""
+    level = []
+    for m in ("wood", "planks"):
+        if m not in P.g: continue
+        T, N, C = (np.concatenate([l[i] for l in P.g[m]]) for i in range(3)); F, owner, _ = faces(T, C); lie = np.zeros(len(T), bool)
+        for i, o in owner.items():
+            f = F[o]; q = f.poly - f.poly.mean(0); w = np.linalg.svd(q, full_matrices=False)[2][0]; d = np.abs(w[0] * f.u + w[1] * f.v); lie[i] = d[0] > d[1] if abs(f.n[2]) > .7 else d[2] < .7
+        level.append((T[lie], N[lie], C[lie])); P.g[m] = [(T[~lie], N[~lie], C[~lie])]
+        if lie.all(): del P.g[m]
+    if level and sum(len(l[0]) for l in level): P.g["beam"] = level
+    if "rock" in P.g:                                        # moss is soft, so it gets the short grass
+        T, N, C = (np.concatenate([l[i] for l in P.g["rock"]]) for i in range(3)); c = C.mean(1).T; soft = green(c)
+        if soft.any(): P.g["moss"] = [(T[soft], N[soft], C[soft])]; P.g["rock"] = [(T[~soft], N[~soft], C[~soft])]
+        if soft.all(): del P.g["rock"]
+    if "planks" in P.g: P.g["wood"] = P.g.get("wood", []) + P.g.pop("planks")
 def write(out="out"):
     """Roblox axes: x, z up as y, -y as z. Each mesh is centred on its own box."""
     os.makedirs(out, exist_ok=True); [os.remove(f"{out}/{f}") for f in os.listdir(out) if f.endswith(".tri")]
@@ -799,7 +819,7 @@ def write(out="out"):
             P = ground() if n == "ground" else piece(n); size = np.mean([q["scale"] for q in PUT if q["piece"] == n] or [1]); rng = np.random.default_rng(len(cache))
             for m in ("rock", "stone", "bark", "wood", "planks"):
                 if m in P.g and n not in ("ground", "pebbles"): wear(P, m, size, rng, layers=m == "rock" and n.startswith("cliff"), dirt=16 if n.startswith("warden") and "_h" not in n else 1.6 if m in ("stone", "rock") and not n.startswith("cliff") else 0)
-            cache[n] = save(n, P)
+            grain(P); cache[n] = save(n, P)
         a = math.radians(p["yaw"]); ca, sa = math.cos(a), math.sin(a); x, y, z = p["at"]
         for f, mid, size in cache[n]:
             q = mid * p["scale"]; pos = (x + q[0] * ca + q[2] * sa, z + q[1], -y - q[0] * sa + q[2] * ca)
@@ -809,9 +829,9 @@ def write(out="out"):
         for P, at, h in fires:
             if P is MADE.get(p["piece"]) and h > 1.5: a = math.radians(p["yaw"]); k = p["scale"]; FIRES.append([round(float(v), 2) for v in (p["at"][0] + (at[0] * math.cos(a) - at[1] * math.sin(a)) * k, p["at"][2] + at[2] * k, -(p["at"][1] + (at[0] * math.sin(a) + at[1] * math.cos(a)) * k), h * k)])
     xs = list(range(-128, 129, 4)); H = [[round(float(L.height(x, y)), 2) for y in xs] for x in xs]
-    json.dump(dict(materials=ROBLOX, meshes=meshes, parts=parts, boxes={k: [*v, float(L.height(v[0], v[1]))] for k, v in L.BOXES.items()}, heights=dict(start=-128, step=4, z=H), size=[L.RX, L.RY], lights=lights, fires=FIRES,
+    json.dump(dict(materials=ROBLOX, skins=SKIN, meshes=meshes, parts=parts, boxes={k: [*v, float(L.height(v[0], v[1]))] for k, v in L.BOXES.items()}, heights=dict(start=-128, step=4, z=H), size=[L.RX, L.RY], lights=lights, fires=FIRES,
         enemies=[[x, float(L.height(x, y)), -y] for x, y in L.ENEMY_SPAWNS], spawn=[L.SPAWN[0], float(L.height(*L.SPAWN)), -L.SPAWN[1]]), open(f"{out}/scene.json", "w"))
     print(len(meshes), "meshes", len(parts), "parts", tris, "triangles", sum(m["tris"] for m in meshes.values()), "unique")
 
 if __name__ == "__main__":
-    place(); write()
+    place(); write(); paint.write()

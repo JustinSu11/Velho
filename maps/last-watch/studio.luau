@@ -1,8 +1,8 @@
 --!strict
 -- Builds The Last Watch in Studio from out/, served by serve.py on localhost:8765.
 -- Run it in the command bar of an EMPTY test place. Nothing gets uploaded.
--- Everything wears built-in Roblox materials and painted corners, so it also
--- keeps its look when you press Play.
+-- Color comes from painted corners, and the surface from our own textures
+-- (paint.py), which repeat over the parts as material variants.
 local AssetService = game:GetService("AssetService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -59,14 +59,46 @@ local function readMesh(name: string): EditableMesh
 	return mesh
 end
 
-local HARD = { stone = true, rock = true, wood = true, planks = true, bark = true }
+-- our own textures: 4 bytes width, 4 bytes height, then RGBA
+local MaterialService = game:GetService("MaterialService")
+local images: { [string]: Content } = {}
+local function image(name: string): Content
+	if not images[name] then
+		local raw = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".rgba", true))
+		local size = Vector2.new(buffer.readu32(raw, 0), buffer.readu32(raw, 4))
+		local pixels = buffer.create(size.X * size.Y * 4)
+		buffer.copy(pixels, 0, raw, 8)
+		local img = AssetService:CreateEditableImage({ Size = size })
+		assert(img, "out of image memory at " .. name)
+		img:WritePixelsBuffer(Vector2.zero, size, pixels)
+		images[name] = Content.fromObject(img)
+	end
+	return images[name]
+end
+for mat, skin in scene.skins do
+	local name = "LastWatch_" .. mat
+	local old = MaterialService:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local v: any = Instance.new("MaterialVariant")
+	v.Name = name
+	v.BaseMaterial = (Enum.Material :: any)[scene.materials[mat]]
+	v.StudsPerTile = skin[2]
+	v.ColorMapContent = image(skin[1])
+	v.NormalMapContent = image(skin[1] .. "_n")
+	v.RoughnessMapContent = image("rough")
+	v.Parent = MaterialService
+end
+
+local HARD = { stone = true, rock = true, wood = true, beam = true, bark = true }
 -- the glowing colors, held back so that they don't burn out to white or yellow
 local DIM: { [string]: Color3 } = {
 	acid = Color3.new(0.6, 0.56, 0.45),
 	glow = Color3.new(0.6, 0.64, 0.66),
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.3 }
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.5 }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -88,6 +120,7 @@ for _, info in scene.parts do
 		made.CanTouch = false
 		made.Color = Color3.new(1, 1, 1)
 		made.Material = (Enum.Material :: any)[scene.materials[mat]]
+		made.MaterialVariant = if scene.skins[mat] then "LastWatch_" .. mat else ""
 		made.Transparency = GLOW[mat] or 0
 		made.CastShadow = not (
 			mat == "acid"
@@ -109,9 +142,9 @@ for _, info in scene.parts do
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
 	if mat == "oil" then
-		p.Reflectance = 0.1
+		p.Reflectance = 0.02
 	elseif mat == "water" then
-		p.Reflectance = 0.06
+		p.Reflectance = 0.03
 	end
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
@@ -302,8 +335,8 @@ for _, f in scene.fires do
 				NumberSequenceKeypoint.new(1, size * 0.15),
 			}),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.7),
-				NumberSequenceKeypoint.new(0.25, 0.25),
+				NumberSequenceKeypoint.new(0, 0.5),
+				NumberSequenceKeypoint.new(0.25, 0.1),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 			Lifetime = NumberRange.new(life * 0.7, life),
@@ -316,8 +349,8 @@ for _, f in scene.fires do
 			ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 		}, bed)
 	end
-	flames(big * 0.85, 26, 1, Color3.fromRGB(255, 170, 70), Color3.fromRGB(214, 60, 20))
-	flames(big * 0.5, 18, 0.7, Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 140, 40))
+	flames(big, 60, 1, Color3.fromRGB(255, 170, 70), Color3.fromRGB(214, 60, 20))
+	flames(big * 0.6, 50, 0.7, Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 140, 40))
 	fx("ParticleEmitter", {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		Color = ColorSequence.new(Color3.fromRGB(58, 60, 64)),
@@ -371,8 +404,8 @@ for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110
 		Size = NumberSequence.new(9, 10),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 0.9),
-			NumberSequenceKeypoint.new(0.7, 0.9),
+			NumberSequenceKeypoint.new(0.3, 0.86),
+			NumberSequenceKeypoint.new(0.7, 0.86),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 		Lifetime = NumberRange.new(9, 14),
@@ -391,6 +424,8 @@ for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { 0, -4, 34 } } do
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	local a0, a1 = fx("Attachment", {}, top), fx("Attachment", {}, foot)
 	for layer = 1, 20 do
+		-- every layer fades a little differently, or their steps line up as stripes
+		local thin = 0.97 + 0.02 * (layer * 7 % 20) / 20
 		fx("Beam", {
 			Attachment0 = a0,
 			Attachment1 = a1,
@@ -403,8 +438,8 @@ for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { 0, -4, 34 } } do
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
 				NumberSequenceKeypoint.new(0.3, 1),
-				NumberSequenceKeypoint.new(0.55, 0.985),
-				NumberSequenceKeypoint.new(0.8, 0.987),
+				NumberSequenceKeypoint.new(0.55, thin),
+				NumberSequenceKeypoint.new(0.8, thin + 0.002),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}, top)

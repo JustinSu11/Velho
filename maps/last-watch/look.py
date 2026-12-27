@@ -3,13 +3,19 @@ import bpy, json, math, sys, numpy as np
 from mathutils import Matrix, Vector
 S = json.load(open("out/scene.json")); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 FOG = (.42, .66, .62)
+def picture(name):
+    b = open(f"out/{name}.rgba", "rb").read(); w, h = np.frombuffer(b, np.uint32, 2); p = np.frombuffer(b, np.uint8, offset=8).reshape(h, w, 4)[::-1] / 255; i = bpy.data.images.new(name, int(w), int(h)); i.pixels.foreach_set(p.astype(np.float32).ravel()); i.pack(); return i
+pics = {t: picture(t) for t, _ in S["skins"].values()}
 def material(m):
     M = bpy.data.materials.new(m); M.use_nodes = True; n, l = M.node_tree.nodes, M.node_tree.links; n.clear()
-    a = n.new("ShaderNodeVertexColor"); a.layer_name = "c"; g = n.new("ShaderNodeGamma"); g.inputs[1].default_value = 2.2; l.new(a.outputs[0], g.inputs[0])
+    a = n.new("ShaderNodeVertexColor"); a.layer_name = "c"; g = n.new("ShaderNodeGamma"); g.inputs[1].default_value = 2.2; l.new(a.outputs[0], g.inputs[0]); color = g.outputs[0]
+    if m in S["skins"]:
+        name, studs = S["skins"][m]; geo = n.new("ShaderNodeNewGeometry"); k = n.new("ShaderNodeVectorMath"); k.operation = "SCALE"; k.inputs[3].default_value = 1 / studs; l.new(geo.outputs[0], k.inputs[0])
+        t = n.new("ShaderNodeTexImage"); t.image = pics[name]; t.projection = "BOX"; t.projection_blend = .15; l.new(k.outputs[0], t.inputs[0]); x = n.new("ShaderNodeVectorMath"); x.operation = "MULTIPLY"; l.new(color, x.inputs[0]); l.new(t.outputs[0], x.inputs[1]); color = x.outputs[0]
     e = n.new("ShaderNodeEmission"); e.inputs[0].default_value = (*FOG, 1); cam = n.new("ShaderNodeCameraData"); mp = n.new("ShaderNodeMapRange"); mp.inputs[1].default_value = 60; mp.inputs[2].default_value = 620; mp.inputs[4].default_value = .93
     l.new(cam.outputs[2], mp.inputs[0]); mix = n.new("ShaderNodeMixShader"); l.new(mp.outputs[0], mix.inputs[0])
-    if m in ("fire", "glow", "acid"): b = n.new("ShaderNodeEmission"); b.inputs[1].default_value = 1.4; l.new(g.outputs[0], b.inputs[0])
-    else: b = n.new("ShaderNodeBsdfDiffuse"); l.new(g.outputs[0], b.inputs[0])
+    if m in ("fire", "glow", "acid"): b = n.new("ShaderNodeEmission"); b.inputs[1].default_value = 1.4; l.new(color, b.inputs[0])
+    else: b = n.new("ShaderNodeBsdfDiffuse"); l.new(color, b.inputs[0])
     l.new(b.outputs[0], mix.inputs[1]); l.new(e.outputs[0], mix.inputs[2]); o = n.new("ShaderNodeOutputMaterial"); l.new(mix.outputs[0], o.inputs[0]); return M
 mats, me = {}, {}
 for n, i in S["meshes"].items():
