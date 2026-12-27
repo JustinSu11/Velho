@@ -547,7 +547,7 @@ for _, l in scene.lights do
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
-		Range = if l.kind == "sick" then l.range * 0.8 else l.range
+		Range = if l.kind == "sick" then l.range * 0.8 else l.range,
 		Brightness = strong,
 		Shadows = false,
 	}, anchor(at))
