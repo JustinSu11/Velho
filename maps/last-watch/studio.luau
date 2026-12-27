@@ -61,17 +61,29 @@ end
 
 -- our own textures: 4 bytes width, 4 bytes height, then RGBA
 local MaterialService = game:GetService("MaterialService")
+local SHADE = 0.9 -- the color textures times this, or surfaces come out brighter than their painted colors
 local images: { [string]: Content } = {}
-local function image(name: string): Content
+local function image(name: string, shade: number?): Content
 	if not images[name] then
 		local raw = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".rgba", true))
 		local size = Vector2.new(buffer.readu32(raw, 0), buffer.readu32(raw, 4))
 		local pixels = buffer.create(size.X * size.Y * 4)
 		buffer.copy(pixels, 0, raw, 8)
+		if shade then
+			for i = 0, buffer.len(pixels) - 4, 4 do
+				for c = i, i + 2 do
+					buffer.writeu8(pixels, c, buffer.readu8(pixels, c) * shade)
+				end
+			end
+		end
 		local img = AssetService:CreateEditableImage({ Size = size })
 		assert(img, "out of image memory at " .. name)
 		img:WritePixelsBuffer(Vector2.zero, size, pixels)
-		images[name] = Content.fromObject(img)
+		-- a variant takes the image itself without an error, but then draws nothing
+		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(img))
+		assert(ok == Enum.CreateContentResult.Success, "content: " .. name)
+		img:Destroy()
+		images[name] = content
 	end
 	return images[name]
 end
@@ -85,9 +97,11 @@ for mat, skin in scene.skins do
 	v.Name = name
 	v.BaseMaterial = (Enum.Material :: any)[scene.materials[mat]]
 	v.StudsPerTile = skin[2]
-	v.ColorMapContent = image(skin[1])
+	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
-	v.RoughnessMapContent = image("rough")
+	if skin[1] ~= "leaf" then -- with a roughness map, sunlit leaf edges burn out to white
+		v.RoughnessMapContent = image("rough")
+	end
 	v.Parent = MaterialService
 end
 
