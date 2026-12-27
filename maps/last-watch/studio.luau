@@ -553,13 +553,13 @@ for _, info in scene.parts do
 			+ CFrame.Angles(0, math.rad(info.yaw), 0)
 				* (face * Vector3.new(info.size[1], info.size[2], info.size[3]))
 		local lamp = anchor(Vector3.new(head.X * 0.72, head.Y - 8, head.Z * 0.72))
-		lamp.CFrame = CFrame.lookAt(lamp.Position, head + Vector3.new(0, 2, 0))
+		lamp.CFrame = CFrame.lookAt(lamp.Position, head - Vector3.new(0, if lit then -2 else 8, 0)) -- a face without a chest seems to float
 		lamp.Name = "Face"
 		fx("SpotLight", {
 			Color = if lit then WARM else PALE,
 			Range = 60,
-			Angle = 36,
-			Brightness = if lit then 0.8 else 1.2,
+			Angle = if lit then 36 else 75,
+			Brightness = if lit then 0.8 else 2.4,
 			Face = Enum.NormalId.Front,
 			Shadows = false,
 		}, lamp)
@@ -595,7 +595,7 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Color = Color3.fromRGB(150, 190, 255),
 		Range = 58,
 		Angle = 80,
-		Brightness = 3.5,
+		Brightness = 8,
 	})
 end
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
@@ -608,8 +608,15 @@ for _, e in
 		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
 	}
 do
-	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 20 })
+	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 13 })
 end
+-- the giant you see when you look back from the gate
+aim(
+	Vector3.new(-52, 60, 72),
+	Vector3.new(-84, 50, 112),
+	"Key",
+	{ Color = PALE, Range = 60, Angle = 80, Brightness = 5 }
+)
 -- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
 for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
 	fx("PointLight", { Color = Color3.fromRGB(158, 172, 236), Range = 42, Brightness = 1, Shadows = false }, anchor(at))
@@ -772,7 +779,7 @@ end
 local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.14, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -150), 170, 190, 0.26, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp

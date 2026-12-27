@@ -52,7 +52,7 @@ def ivy(P, mats, clusters, each, size, rng, low=-1e9, high=1e9, cols=None):
         if not len(i): continue
         for j in rng.choice(i, each, p=A[i] / A[i].sum()):
             n = N[j]; x = unit(np.cross([0, 0, 1.], n)); fall = unit(np.cross(x, n)); fall = fall if fall[2] < 0 else -fall; x = unit(x + fall * rng.normal() * .22); long = rng.random() < .18; w, h = (size * rng.uniform(.9, 1.3), size * rng.uniform(1, 1.7)) if long else (size * rng.uniform(.6, 1.05),) * 2
-            t = cols[1] * rng.uniform(.85, 1.35) + cols[2] * rng.uniform(.05, .4); S.card(P, "strand" if long else ["spray", "sprig"][rng.integers(2)], at[j] + n * size * rng.uniform(.06, .16) - x * w / 2 - fall * h * .4, x * w, fall * h + n * size * .1, (t * 1.12, t * .72), unit(n + [0, 0, .4]))
+            t = (cols[1] * [1.5, 1.02, .68]) * rng.uniform(.8, 1.3) + cols[2] * rng.uniform(.05, .4); S.card(P, "strand" if long else ["spray", "sprig"][rng.integers(2)], at[j] + n * size * rng.uniform(.06, .16) - x * w / 2 - fall * h * .4, x * w, fall * h + n * size * .1, (t * 1.12, t * .72), unit(n + [0, 0, .4]))
 
 # ---------------------------------------------------------------- pieces
 def masonry(P, w, h, d, x0=0, gap=None, ruin=0., course=2.3, at=(0, 0, 0), R=None, color=MASON):
@@ -113,7 +113,7 @@ def roof(P, w, d, z, h, color=DYE * .8, broken=0., over=1.8, rows=7, wide_=1.6, 
                 if r(0, 1) < broken or (hole and i in (0, 3) and .25 < t < .62 and abs(m - n / 2 + 1) < 1.8): continue
                 p = c + [(m + .5 - n / 2) * wide / n, 0, .25 + r(-.06, .1)]
                 box(P, "planks", color * r(.78, 1.15), R @ p, (wide / n - .07, ln / rows * 1.32, .34), R @ turn(r(-2, 2), tilt - 5), b=.1, j=.06, low=.95)
-        beam(P, DARKWOOD, R @ np.array([-a / 2 - over, -b / 2 - over, z - .7]), top, .6)
+        foot_ = R @ np.array([-a / 2 - over, -b / 2 - over, z - .7]); beam(P, DARKWOOD, foot_ + (top - foot_) * .16, top, .6)
         for k in (-.5, 0, .5): beam(P, WOOD * .9, R @ np.array([k * a, -b / 2 - over * .6, z - .75]), top + R @ np.array([k * .8, 0, -.7]), .35)
         for k in (.3, .62): beam(P, WOOD * .8, R @ np.array([-a / 2 * (1 - k) - .5, (-b / 2 - over) * (1 - k), z - .5 + (h + .4) * k]), R @ np.array([a / 2 * (1 - k) + .5, (-b / 2 - over) * (1 - k), z - .5 + (h + .4) * k]), .3)
     beam(P, IRON, top, top + [0, 0, 2.6], .4, mat="metal")
@@ -739,7 +739,7 @@ def _(P):
     for i in range(5): k = r(.4, 1.1); P.add("acid", S.ico(1) * k * [1, 1, .7] + [r(-2, 2), r(-2, 2), 0], ACID)
 
 # clusters, cards in each, size of a card, then from and to which height
-IVY = {"warden": (10, 32, 2.5, 2, 28.5), "warden_shy": (9, 32, 2.5, 2, 28.5), "warden_worn": (11, 32, 2.6, 2, 28.5), "warden_broken": (11, 32, 2.6, 2, 31), "warden_lit": (7, 28, 2.3, 2, 15), "warden_head": (4, 24, 2), "exit_tower": (7, 24, 2, 0, 11),
+IVY = {"warden": (10, 32, 2.5, 2, 20), "warden_shy": (9, 32, 2.5, 2, 20), "warden_worn": (11, 32, 2.6, 2, 20), "warden_broken": (11, 32, 2.6, 2, 20), "warden_lit": (7, 28, 2.3, 2, 15), "warden_head": (4, 24, 2), "exit_tower": (7, 24, 2, 0, 11),
        "bouldera": (2, 18, 1.3), "boulderb": (2, 18, 1.3), "boulderc": (2, 18, 1.3), "stone_a": (2, 18, 1.2, .3), "stone_b": (2, 18, 1.2, .3), "stone_c": (2, 18, 1.3, .3), "stone_d": (2, 16, 1.2), "wall_a": (4, 22, 1.7), "wall_b": (4, 22, 1.7), "wall_c": (4, 22, 1.7), "cliff_a": (8, 22, 2.2), "cliff_b": (8, 22, 2), "cliff_c": (8, 22, 2.4), "cliff_d": (7, 22, 1.9), "cliff_e": (8, 22, 2.6)}
 MADE = {}
 def piece(name):
@@ -983,7 +983,7 @@ def place():
     N = 0
     while N < 300:                                           # leaves blown together, most of them where people walk
         x, y = r(-L.RX, L.RX), r(-L.RY, L.RY); v = float(L.road(x, y)); t = float(L.track(x, y))
-        if L.edge(x, y) > 1 or (v < 0 and t < -1.5) or not dry(x, y) or not clear(x, y, .2) or (v > 0 and r(0, 1) < .78): continue
+        if y < -80 or L.edge(x, y) > 1 or (v < 0 and t < -1.5) or not dry(x, y) or not clear(x, y, .2) or (v > 0 and r(0, 1) < .78): continue
         put("drift_b" if r(0, 1) < float(blight(x, y)) else "drift_a", x, y, float(L.height(x, y)) + (.3 if v > .5 else .04), r(0, 360), r(.6, 1.2)); N += 1
     for n, bx in boxes.items():                              # whatever stands on the ground has plants, stones and leaves gathered at its foot
         if n in ("exit_tower", "deck_ramp", "deck_tower", "fallen_tower"): continue
