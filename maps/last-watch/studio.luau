@@ -61,17 +61,29 @@ end
 
 -- our own textures: 4 bytes width, 4 bytes height, then RGBA
 local MaterialService = game:GetService("MaterialService")
+local SHADE = 0.9 -- the color textures times this, or surfaces come out brighter than their painted colors
 local images: { [string]: Content } = {}
-local function image(name: string): Content
+local function image(name: string, shade: number?): Content
 	if not images[name] then
 		local raw = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".rgba", true))
 		local size = Vector2.new(buffer.readu32(raw, 0), buffer.readu32(raw, 4))
 		local pixels = buffer.create(size.X * size.Y * 4)
 		buffer.copy(pixels, 0, raw, 8)
+		if shade then
+			for i = 0, buffer.len(pixels) - 4, 4 do
+				for c = i, i + 2 do
+					buffer.writeu8(pixels, c, buffer.readu8(pixels, c) * shade)
+				end
+			end
+		end
 		local img = AssetService:CreateEditableImage({ Size = size })
 		assert(img, "out of image memory at " .. name)
 		img:WritePixelsBuffer(Vector2.zero, size, pixels)
-		images[name] = Content.fromObject(img)
+		-- a variant takes the image itself without an error, but then draws nothing
+		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(img))
+		assert(ok == Enum.CreateContentResult.Success, "content: " .. name)
+		img:Destroy()
+		images[name] = content
 	end
 	return images[name]
 end
@@ -85,9 +97,11 @@ for mat, skin in scene.skins do
 	v.Name = name
 	v.BaseMaterial = (Enum.Material :: any)[scene.materials[mat]]
 	v.StudsPerTile = skin[2]
-	v.ColorMapContent = image(skin[1])
+	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
-	v.RoughnessMapContent = image("rough")
+	if skin[1] ~= "leaf" then -- with a roughness map, sunlit leaf edges burn out to white
+		v.RoughnessMapContent = image(if skin[1] == "ripple" then "wet" else "rough")
+	end
 	v.Parent = MaterialService
 end
 
@@ -98,7 +112,7 @@ local DIM: { [string]: Color3 } = {
 	glow = Color3.new(0.6, 0.64, 0.66),
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.5 }
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -141,11 +155,6 @@ for _, info in scene.parts do
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
-	if mat == "oil" then
-		p.Reflectance = 0.02
-	elseif mat == "water" then
-		p.Reflectance = 0.03
-	end
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
 		p.CastShadow = false
@@ -240,9 +249,9 @@ pcall(function()
 end)
 L.ClockTime = 10.6
 L.GeographicLatitude = -28
-L.Brightness = 2.9
-L.Ambient = Color3.fromRGB(78, 100, 108)
-L.OutdoorAmbient = Color3.fromRGB(106, 134, 138)
+L.Brightness = 2.6
+L.Ambient = Color3.fromRGB(88, 112, 120)
+L.OutdoorAmbient = Color3.fromRGB(118, 148, 152)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -253,6 +262,12 @@ L.GlobalShadows = true
 L.FogColor = Color3.fromRGB(96, 142, 140)
 L.FogStart = 60
 L.FogEnd = 540
+-- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
+local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
+for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+	mirrored["Skybox" .. side] = "rbxasset://textures/blackBkg_square.png"
+end
+fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
 fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.18, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)

@@ -128,5 +128,5 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
     for v, n in zip(base, d):
         s = unit(np.cross(n, rng.normal(size=3))); o = unit(n * .3 + np.cross(n, s) * rng.choice([-1, 1]) + [0, 0, -.35]); L = leaf * rng.uniform(.55, 1.15); c = v * size * .97 + at
         a, b, t, r = c - o * L * .2, c + s * L * .36 + o * L * .4, c + o * L * 1.15, c - s * L * .36 + o * L * .4
-        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([n] * 3); K.append([tone(v, n) * rng.uniform(.55, .86)] * 3)
+        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([unit(n * [.6, .6, .3] - [0, 0, .55])] * 3); K.append([tone(v, n) * rng.uniform(.85, 1.2)] * 3)
     P.add(mat, np.array(A), np.clip(K, 0, 1), np.array(M))

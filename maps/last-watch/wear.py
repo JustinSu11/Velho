@@ -4,7 +4,8 @@ import math
 from collections import defaultdict
 import numpy as np
 from scipy.spatial import ConvexHull
-from solid import unit
+from solid import ico, unit
+BALL = ico(0)
 
 def clip(poly, n, d):
     """Keep the part of a flat polygon where p . n <= d."""
@@ -71,7 +72,7 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
     for a, b, _ in beside: near[owner[a]] = max(near[owner[a]], F[owner[b]].area)
     k = np.ones(len(T))                                      # worn edges: every narrow slant is paler than the faces beside it
     for i, o in owner.items():
-        if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = (1.16 if F[o].n[2] > -.2 else 1.05) * r(.88, 1.1)
+        if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = r(.97, 1.09)
     P.g[mat] = [(T, N, np.clip(C * k[:, None, None], 0, 1))]
     def lay(f, q, tone, lift):
         if len(q) < 3 or not f.convex: return
@@ -107,8 +108,6 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
         if dirt and abs(f.n[2]) < .8 and f.v[2] > .3:        # damp foot, then streaks that ran down with the rain
             for top_, tone in ((dirt * r(.8, 1.2), .8), (dirt * r(.35, .5), .74)):
                 g = np.array([r(-.12, .12), f.v[2]]); lay(f, clip(f.poly, g, top_ * s - f.o[2]), tone, .03 if tone == .8 else .045)
-        if mat == "stone" and abs(f.n[2]) < .6 and A > 5:
-            for _ in range(min(int(A * .035 + r(0, 1)), 7)): p = spot(f); dab(f, np.array([p[0], p[1] + (f.poly[:, 1].max() - p[1]) * .5]), np.array([0, 1.]), r(2, 7) * s, r(.2, .6) * s, r(.7, .85), .055)
         if mat in ("wood", "planks"):                        # splits along the grain and dark nail heads
             q = f.poly - f.poly.mean(0); way = np.linalg.svd(q, full_matrices=False)[2][0]
             for _ in range(min(int(A * .16 + r(0, 1)), 4)): dab(f, spot(f), way, r(1.2, 4.5) * s, r(.07, .2) * s, [.55, .7, 1.22][rng.integers(3)], .03)
@@ -120,16 +119,19 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
             for k in range(rng.integers(3, 6)):
                 step = unit(aim + rng.normal(size=2) * .45) * r(.7, 1.8) * big * s; side = np.array([-step[1], step[0]]) / np.linalg.norm(step); w2 = wide * .68
                 q = np.array([p + side * wide / 2, p - side * wide / 2, p + step - side * w2 / 2, p + step + side * w2 / 2]); h = ConvexHull(q, qhull_options="QJ"); lay(f, q[h.vertices], .5, .11); p, wide = p + step, w2
-    done = set()
+    done = set(); soft_tris, soft_nor, soft_cols = [], [], []
     for a, b, k in beside:                                   # moss hangs over the edge in ragged tongues
         f, m = F[owner[a]], F[owner[b]]
-        if (owner[a], k) in done or green(f.color) or not green(m.color) or abs(f.n[2]) > .8 or f.area * scale * scale < 2: continue
+        if (owner[a], k) in done or green(f.color) or not green(m.color) or abs(f.n[2]) > .8 or f.area * scale * scale < 2 or m.color.mean() < .24: continue
         done.add((owner[a], k)); e = [((np.array(p) / 2000 - f.o) @ f.u, (np.array(p) / 2000 - f.o) @ f.v) for p in k]
         if len(e) < 2: continue
-        e = np.array(e); L = np.linalg.norm(e[1] - e[0]); n = max(1, int(L / s / (2.6 if layers else 1.5))); 
+        e = np.array(e); L = np.linalg.norm(e[1] - e[0]); n = max(1, int(L / s / (5.5 if layers else 1.5))); 
         if n > 40: n = 40
         for i in range(n):
-            p0, p1 = e[0] + (e[1] - e[0]) * (i - .15) / n, e[0] + (e[1] - e[0]) * (i + 1.15) / n; d = r(.4, 2.4) * s * (1.5 if layers else 1) * (1 if r(0, 1) < .8 else 1.9)
-            q = np.array([p0, p1, p0 + (p1 - p0) * .75 - [0, d * .6], p0 + (p1 - p0) * r(.35, .65) - [0, d], p0 + (p1 - p0) * .2 - [0, d * .55]])
-            h = ConvexHull(q, qhull_options="QJ"); lay(f, q[h.vertices], m.color * r(.82, 1.02), .13)
+            if r(0, 1) < .22: continue
+            q = e[0] + (e[1] - e[0]) * (i + r(.1, .9)) / n; big = r(.5, 1.25) * s * (2.1 if layers else 1); c = f.o + q[0] * f.u + q[1] * f.v
+            for k in range(1 + int(r(0, 2.4))):              # a cushion, then smaller ones that drip down from it
+                V = BALL * [1.25, 1, .72] * big * (.72 ** k) + c + f.n * .12 * big - [0, 0, k * big * .62] + f.u * rng.uniform(-.3, .3) * big * k
+                n_ = unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])); soft = unit(n_[:, None] * .45 + unit(BALL) * .55); soft_tris.append(V); soft_nor.append(soft); soft_cols.append(m.color * (1.02 + .4 * soft[..., 2:]) * r(.88, 1.08))
+    if soft_tris: P.g[mat].append(tuple(np.concatenate(v) for v in (soft_tris, soft_nor, [np.clip(c, 0, 1) for c in soft_cols])))
     if tris: P.g[mat].append((np.array(tris), np.array(nor), np.clip(cols, 0, 1)))
