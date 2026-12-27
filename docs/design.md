@@ -181,9 +181,9 @@ The material simulation is cheap enough for Roblox. Drawing it on phones and syn
 
 | Part | How it works | Status |
 | --- | --- | --- |
-| Simulation | 48 × 18 × 48 grid of 1-stud cells, 20 updates a second, only disturbed cells run | Worst update 2.2 ms with tanks and explosions, on a cloud PC running plain Luau |
+| Simulation | 1-stud cells, 48 × 18 × 48 in a room and up to 250 studs a side on a grand floor. 20 updates a second, only disturbed cells run, at most 6,000 at once | Worst update on a cloud PC running plain Luau: 2.5 ms in a room, 5.3 ms on a 224 × 212 floor with six buildings on fire |
 | Drawing | Merges cells into boxes and redraws only changed 8 × 8 × 8 chunks | Untested on real devices |
-| Enemies and spells | Move on the same grid, so they need no Roblox physics | Tested by bot |
+| Enemies and spells | Move on the same grid, so they need no Roblox physics. On a grand floor enemies find a way around cover | Tested by bot |
 | Co-op | Server runs the simulation and sends only changed cells | Not built |
 
 - **If drawing is too slow:** first drop to fewer chunk redraws per frame, then switch liquids to EditableMesh. Its batching calls are [up to about 8 times faster](https://devforum.roblox.com/t/full-release-editablemesh-batching-apis-parallel-queries/4779401) than single edits.
