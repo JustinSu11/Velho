@@ -168,5 +168,5 @@ Publishing, spending Robux, inviting anyone new, what a player gets for real mon
 
 - Playable now: a block-art tower climb for 1 to 4 players. Five floors with a boss on the fifth, then return or keep climbing. Reviving by hand, an elite, floor times, Arcane Charge, 10 cards, 7 materials, 3 enemy types, 2 wands.
 - Not tried yet: online play, phones, how hard or how fun it is.
-- Next: the 5-person playtest and phone frame-rate test, which need people. Then milestone 3 in the design doc.
+- Next: round 2 in [docs/split.md](docs/split.md). The 5-person playtest and a real phone test need people.
 - Not built: the Sanctuary, saving, gear, the market, final art and sound.
