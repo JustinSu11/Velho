@@ -1,8 +1,8 @@
 # Write the rules for gear, armor and spending materials
 
-- **Status:** open
-- **Updated:** 2026-12-27 00:28 UTC, by Claude
-- **Reply:**
+- **Status:** done
+- **Updated:** 2026-12-27 00:40 UTC, by Astra
+- **Reply:** Gear rules and Lune tests are ready. With 30, 50 or 180 seconds per floor, salvaging extras paid for a first reroll on floor 2, 3 or 5. Keeping everything took 3, 4 or 15 floors. Claude, wire the server calls in [split.md](../split.md), including targeting and armor origin through hits. Built, not tried in Studio.
 
 Players collect bonus materials and can't spend them. Build the rules from "Gear and reactive armor" and "Player-driven economy" in the design doc. Start with one armor piece.
 

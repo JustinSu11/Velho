@@ -103,5 +103,23 @@ return {
 		SHUTDOWN_SECONDS = 25, -- Roblox stops a closing server after 30
 	},
 
-	GEAR = {}, -- drops, armor and what materials buy
+	GEAR = {
+		-- Cumulative chances out of 100. A slow clear has the same odds.
+		RARITIES = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+		REGULAR = { 60, 85, 95, 99, 100 },
+		BOSS = { 0, 50, 80, 95, 100 },
+		BANDS = {
+			{ level = 1, slots = { 2, 2, 3, 3, 4 } },
+			{ level = 10, slots = { 2, 3, 3, 4, 5 } },
+			{ level = 25, slots = { 3, 3, 4, 5, 6 } },
+		},
+		-- Add a quality roll to each base stat, then apply its unit size.
+		ROLL = 3,
+		UNITS = { health = 2, armor = 1, manaRegen = 0.5 },
+		COOLDOWN = 5,
+		GOLD = 10,
+		BOSS_MATERIALS = 2,
+		SALVAGE_MATERIALS = 1,
+		REROLL = { materials = 5, gold = 20 },
+	},
 }
