@@ -5,15 +5,11 @@ local Rooms, World, Enemies = L.mod("Rooms"), L.mod("World"), L.mod("Enemies")
 local dt = 1 / 20
 local Sim, Wand, Config = L.mod("Sim"), L.mod("Wand"), L.mod("Config")
 
--- Stand in for the third argument that the server will pass at room creation.
+-- Use real rooms and server combat. Only the fighter count is supplied here.
 local function fight(floor: number, count: number)
 	math.randomseed(3100 + floor)
-	local build = Rooms.build
-	Rooms.build = function(kind, depth)
-		return build(kind, depth, count)
-	end
-	local world = World.new(if floor == 10 then "Arena" else Rooms.Choices[floor - 5], floor)
-	Rooms.build = build
+	local kind = if floor == 10 then "Arena" else Rooms.Choices[floor - 5]
+	local world = World.new(kind, floor, Rooms.build(kind, floor, count))
 	for i = 1, count do
 		local p = world:addPlayer(i)
 		p.wands[1] = Wand.new(4, { "Spark" })

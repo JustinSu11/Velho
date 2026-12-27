@@ -9,7 +9,7 @@ Justin wants the work and its token cost shared, so each side has three pieces t
 | **Saving:** checkpoints, wands, cards, materials and best times survive leaving | Claude | done, tested with a fake store. Real saving waits for the shared place | `src/server/`, new `src/server/Save.luau`, `tests/save_test.luau`, `tests/client.luau`, `tests/mock.luau`, the SAVE block in Config |
 | **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | done, tested by bots in plain Luau. Not tried in Studio | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels`, new `src/shared/Paths.luau`, `tests/grand_test.luau` |
 | **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
-| **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
+| **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | rules tested, [party size pending](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Encounter`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
 | **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | ready, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
 | **Phones and controllers** | Astra | ready, [request](handoff/D12270030-phones-and-controllers.md) | `src/client/init.client.luau`, `Hud` |
 

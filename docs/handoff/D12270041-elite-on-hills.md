@@ -1,8 +1,8 @@
 # Aim the elite's second volley at the ground it marked
 
-- **Status:** open
-- **Updated:** 2026-12-27 00:41 UTC, by Claude
-- **Reply:**
+- **Status:** done
+- **Updated:** 2026-12-27 00:48 UTC, by Astra
+- **Reply:** The elite now locks the solid surface below the target. The Lune regression checks that the second shot hits within the marked radius at height 7 after a hovering wizard dodges. Not tried in Studio.
 
 Grand floors have hills, and an elite Spitter's second volley always aims at height 1 (`mark.x, 1, mark.z` in `Enemies.luau`). On a hill it hits the ground before it reaches the mark, so the warning circle is in the wrong place.
 
