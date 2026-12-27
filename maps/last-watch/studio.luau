@@ -66,6 +66,7 @@ local function readMesh(name: string, height: number): EditableMesh
 	local uvs = colors + count * 9
 	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
 	local shy = isShy(name)
+	local low = string.find(name, "^sward") or string.find(name, "^drift") -- grass and fallen leaves take the light of the ground under them
 	-- Lamps leave a white glint on oil, and the sun turns some puddles pale. Facing down, they keep their painted color.
 	local flat = name == "ground_oil" or string.find(name, "_water") ~= nil
 	local lift = if name == "ground_oil" then 1.5 else 1 -- without lamp or sun light, oil needs brighter paint
@@ -77,7 +78,7 @@ local function readMesh(name: string, height: number): EditableMesh
 	local function vec(at: number): Vector3
 		return Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 	end
-	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	local least, high = Vector3.one * math.huge, -Vector3.one * math.huge
 	local dark: { Vector3 } = {}
 	local giant = string.find(name, "^warden.*_stone_1$") ~= nil
 	local oil: { { number } } = {}
@@ -85,7 +86,7 @@ local function readMesh(name: string, height: number): EditableMesh
 	for t = 0, count - 1 do
 		if giant then
 			local p, sum = vec(4 + t * 36), 0
-			low, high = low:Min(p), high:Max(p)
+			least, high = least:Min(p), high:Max(p)
 			for i = colors + t * 9, colors + t * 9 + 8 do
 				sum += buffer.readu8(b, i)
 			end
@@ -102,7 +103,9 @@ local function readMesh(name: string, height: number): EditableMesh
 			points[key] = points[key] or mesh:AddVertex(p)
 			if not ways[w] then
 				local way = vec(normals + i * 12)
-				if shy then
+				if low then
+					way = Vector3.yAxis
+				elseif shy then
 					way = (way * Vector3.new(0.6, 0, 0.6) - Vector3.yAxis * 0.8).Unit
 				elseif flat then
 					way = -Vector3.yAxis
@@ -181,13 +184,13 @@ local function readMesh(name: string, height: number): EditableMesh
 	end
 	local sum, n = Vector3.zero, 0
 	for _, p in dark do
-		if p.Y > high.Y - (high.Y - low.Y) * 0.25 then
+		if p.Y > high.Y - (high.Y - least.Y) * 0.25 then
 			sum += p
 			n += 1
 		end
 	end
 	if n > 0 then
-		faces[name] = (sum / n - (low + high) / 2) / (high - low) -- as a share of the mesh's size
+		faces[name] = (sum / n - (least + high) / 2) / (high - least) -- as a share of the mesh's size
 	end
 	return mesh
 end
@@ -328,7 +331,14 @@ for _, info in scene.parts do
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
-	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
+	if
+		far
+		or string.find(info.piece, "^grass")
+		or info.piece == "flowers"
+		or info.piece == "fern"
+		or string.find(info.piece, "^sward")
+		or string.find(info.piece, "^drift")
+	then
 		p.CastShadow = false
 	end
 	if
@@ -434,19 +444,20 @@ pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
 L.Brightness = 2.6
-L.Ambient = Color3.fromRGB(102, 124, 132)
-L.OutdoorAmbient = Color3.fromRGB(126, 154, 158)
+L.Ambient = Color3.fromRGB(80, 98, 112)
+L.OutdoorAmbient = Color3.fromRGB(108, 130, 142)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
+local HAZE = Color3.fromRGB(122, 154, 160) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
-L.FogColor = Color3.fromRGB(96, 142, 140)
+L.FogColor = HAZE
 -- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
-L.FogStart = 90
-L.FogEnd = 440
+L.FogStart = 70
+L.FogEnd = 460
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
@@ -466,7 +477,7 @@ do
 		local a = math.rad((i - 3) * 11.25)
 		rings[i + 1] = {}
 		tones[i + 1] = {}
-		local tone = Color3.fromRGB(96, 142, 140):Lerp(Color3.fromRGB(38, 78, 92), math.max(i - 3, 0) / 8)
+		local tone = HAZE:Lerp(Color3.fromRGB(52, 78, 100), math.max(i - 3, 0) / 8)
 		for k = 0, 31 do
 			local b = k / 32 * 2 * math.pi
 			-- the sky is palest behind the last tower
@@ -707,16 +718,8 @@ for y = 0, 3 do
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
--- foot, width, how clear, and the light where it lands. The left one is four uneven rays.
-for _, sh in
-	{
-		{ 66, 58, 22, 0.74, 80 },
-		{ -48, -11, 3.5, 0.8, 0 },
-		{ -41, -7, 6, 0.7, 40 },
-		{ -33, -9, 2.5, 0.83, 0 },
-		{ -27, -5, 4, 0.77, 0 },
-	}
-do
+-- foot, width, how clear, and the light where it lands
+for _, sh in { { 66, 58, 22, 0.74, 80 }, { -37, -8, 11, 0.7, 40 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	if sh[5] > 0 then -- the faint pool of light where it lands
@@ -750,6 +753,43 @@ do
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
+end
+
+-- Bright air behind what you should look at, so that its outline stands dark and clear against it, and a paler
+-- step between one row of trees and the next. Middle, width, height, how clear, color.
+local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(236, 226, 190)
+for _, g in
+	{
+		{ Vector3.new(0, 0, -150), 170, 190, 0.5, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -215), 420, 230, 0.6, COOL }, -- the forest behind them
+		{ Vector3.new(150, 0, -52), 130, 170, 0.62, COOL }, -- the acid tree
+		{ Vector3.new(152, 0, 80), 110, 150, 0.62, COOL }, -- the giant behind the camp
+		{ Vector3.new(-152, 0, 24), 130, 150, 0.62, COOL }, -- the giant without a head
+		{ Vector3.new(-40, 0, 170), 260, 170, 0.62, COOL }, -- the way you came
+	}
+do
+	local at: Vector3 = g[1]
+	fx("Beam", {
+		Attachment0 = fx("Attachment", {}, anchor(at + Vector3.new(0, g[3], 0))),
+		Attachment1 = fx("Attachment", {}, anchor(at)),
+		Width0 = g[2],
+		Width1 = g[2],
+		Segments = 20,
+		FaceCamera = true,
+		LightEmission = 0.25,
+		LightInfluence = 0,
+		TextureContent = SOFT,
+		TextureMode = Enum.TextureMode.Stretch,
+		TextureLength = 1,
+		TextureSpeed = 0,
+		Color = ColorSequence.new(g[5]),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.4, g[4] + 0.12),
+			NumberSequenceKeypoint.new(0.75, g[4]),
+			NumberSequenceKeypoint.new(1, g[4] + 0.1),
+		}),
+	}, anchor(at))
 end
 
 local cam = workspace.CurrentCamera

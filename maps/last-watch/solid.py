@@ -128,7 +128,7 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
         k = np.clip(n[..., 2] * .55 + v[..., 2] * .35 + .35, 0, 1)[..., None]
         return np.where(k < .5, dark + (mid - dark) * k * 2, mid + (lit - mid) * (k - .5) * 2)
     f = np.repeat(unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]))[:, None], 3, 1); N = unit(f * .6 + T * .4)
-    P.add(mat, V * size * .7 + at, tone(V, N) * .55 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
+    P.add(mat, V * size * .54 + at, tone(V, N) * .6 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
     d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .05]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     big = max(leaf * 3.1, size.min() * .5)
     for v, n in list(zip(base, d))[:max(4, int(shards * .8))]:
