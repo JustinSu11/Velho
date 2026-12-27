@@ -114,8 +114,8 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
             for _ in range(min(int(A * .16 + r(0, 1)), 4)): dab(f, spot(f), way, r(1.2, 4.5) * s, r(.07, .2) * s, [.55, .7, 1.22][rng.integers(3)], .03)
             continue
         big = 1 if A < 60 else 1.7                           # brush marks, larger on larger faces
-        for _ in range(min(int(A * (.008 if layers else .13) + r(0, 1)), 5 if layers else 14)): dab(f, spot(f), unit(np.array([1., r(-.35, .35)])), r(.8, 3) * big * s, r(.25, .8) * big * s, [.84, .9, 1.1, 1.16][rng.integers(4)], .07)
-        if A > 6 and r(0, 1) < (.45 if layers else .3):      # a crack that starts at an edge and thins out
+        for _ in range(min(int(A * (.004 if layers else .035) + r(0, 1)), 3 if layers else 6)): dab(f, spot(f), unit(np.array([1., r(-.35, .35)])), r(.8, 3) * big * s, r(.25, .8) * big * s, [.84, .9, 1.1, 1.16][rng.integers(4)], .07)
+        if A > 6 and r(0, 1) < (.3 if layers else .15):      # a crack that starts at an edge and thins out
             p = f.poly[rng.integers(len(f.poly))]; aim = unit(spot(f) - p); wide = r(.12, .26) * big * s
             for k in range(rng.integers(3, 6)):
                 step = unit(aim + rng.normal(size=2) * .45) * r(.7, 1.8) * big * s; side = np.array([-step[1], step[0]]) / np.linalg.norm(step); w2 = wide * .68

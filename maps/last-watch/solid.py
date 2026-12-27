@@ -126,7 +126,7 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
     d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .15]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     A = []; M = []; K = []
     for v, n in zip(base, d):
-        s = unit(np.cross(n, rng.normal(size=3))); o = unit(n * .3 + np.cross(n, s) * rng.choice([-1, 1]) + [0, 0, -.35]); L = leaf * rng.uniform(.7, 1.4); c = v * size * .97 + at
+        s = unit(np.cross(n, rng.normal(size=3))); o = unit(n * .3 + np.cross(n, s) * rng.choice([-1, 1]) + [0, 0, -.35]); L = leaf * rng.uniform(.55, 1.15); c = v * size * .97 + at
         a, b, t, r = c - o * L * .2, c + s * L * .36 + o * L * .4, c + o * L * 1.15, c - s * L * .36 + o * L * .4
-        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([n] * 3); K.append([tone(v, n) * rng.uniform(.62, .96)] * 3)
+        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([n] * 3); K.append([tone(v, n) * rng.uniform(.55, .86)] * 3)
     P.add(mat, np.array(A), np.clip(K, 0, 1), np.array(M))
