@@ -701,7 +701,7 @@ def drift(name, cols, n, wide):
         for i in range(n):
             a, w, b = r(0, 6.283), r(1.6, 2.7), r(0, 6.283); k = wide * r(0, 1) ** .7; x, y = np.array([math.cos(a), math.sin(a), r(-.05, .05)]) * w, np.array([math.sin(a), -math.cos(a), r(-.05, .05)]) * w; c = cols[i % len(cols)] * r(.75, 1.15)
             S.card(P, ["spray", "sprig"][i % 2], np.array([math.cos(b) * k, math.sin(b) * k * .55, .12 + i * .035]) - x / 2 - y / 2, x, y, (c, c * .85), (0, 0, 1.))
-drift("drift_a", [rgb("A07448"), rgb("B98C52"), rgb("876A4C")], 7, 2.6); drift("drift_b", [rgb("8A5868"), rgb("A07448"), rgb("7A6264")], 6, 2.2)
+drift("drift_a", [rgb("D8A464"), rgb("EDBB72"), rgb("B08A62")], 7, 2.6); drift("drift_b", [rgb("B87A88"), rgb("D8A464"), rgb("A48A84")], 6, 2.2)
 @kit("bough", False)
 def _(P):
     """A long limb that reaches out over the floor, heavy with leaves and hanging vines. It starts inside a trunk."""
