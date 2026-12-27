@@ -44,6 +44,9 @@ local function readMesh(name: string): EditableMesh
 	local uvs = colors + count * 9
 	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
 	local shy = isShy(name)
+	-- Lamps leave a white glint on oil, and the sun turns some puddles pale. Facing down, they keep their painted color.
+	local flat = name == "ground_oil" or string.find(name, "_water") ~= nil
+	local lift = if name == "ground_oil" then 1.5 else 1 -- without lamp or sun light, oil needs brighter paint
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "out of mesh memory at " .. name)
 	local points: { [string]: number } = {}
@@ -62,10 +65,20 @@ local function readMesh(name: string): EditableMesh
 			points[key] = points[key] or mesh:AddVertex(p)
 			if not ways[w] then
 				local way = vec(normals + i * 12)
-				ways[w] =
-					mesh:AddNormal(if shy then (way * Vector3.new(0.6, 0, 0.6) - Vector3.yAxis * 0.8).Unit else way)
+				if shy then
+					way = (way * Vector3.new(0.6, 0, 0.6) - Vector3.yAxis * 0.8).Unit
+				elseif flat then
+					way = -Vector3.yAxis
+				end
+				ways[w] = mesh:AddNormal(way)
 			end
-			shades[s] = shades[s] or mesh:AddColor(Color3.fromRGB(string.byte(s, 1, 3)), 1)
+			if not shades[s] then
+				local red, green, blue = string.byte(s, 1, 3)
+				shades[s] = mesh:AddColor(
+					Color3.fromRGB(math.min(red * lift, 255), math.min(green * lift, 255), math.min(blue * lift, 255)),
+					1
+				)
+			end
 			v[k + 1], n[k + 1], c[k + 1] = points[key], ways[w], shades[s]
 		end
 		if v[1] ~= v[2] and v[2] ~= v[3] and v[1] ~= v[3] then
@@ -390,7 +403,7 @@ local function anchor(at: Vector3, size: Vector3?): Part
 		CFrame = CFrame.new(at),
 	}, air)
 end
-local PALE = Color3.fromRGB(206, 232, 226)
+local PALE = Color3.fromRGB(226, 222, 234)
 local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
 for _, l in scene.lights do
 	local at = Vector3.new(l.at[1], l.at[2], l.at[3])
@@ -400,9 +413,31 @@ for _, l in scene.lights do
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
 		Range = l.range,
-		Brightness = l.strong,
+		Brightness = if l.kind == "pale" then l.strong * 0.55 else l.strong,
 		Shadows = false,
 	}, anchor(at))
+end
+-- each unlit giant that still has its head gets more light on the head than on the body
+for _, info in scene.parts do
+	if info.mesh == "warden_stone" or info.mesh == "warden_worn_stone" or info.mesh == "warden_shy_stone" then
+		local body = Vector3.new(info.pos[1], info.pos[2], info.pos[3])
+		local head = body + Vector3.new(0, info.size[2] * 0.36, 0)
+		local from = Vector3.new(body.X * 0.68, body.Y + 4, body.Z * 0.68)
+		local lamp = anchor(from)
+		lamp.CFrame = CFrame.lookAt(from, head)
+		fx("SpotLight", {
+			Color = PALE,
+			Range = 60,
+			Angle = 38,
+			Brightness = 2.2,
+			Face = Enum.NormalId.Front,
+			Shadows = false,
+		}, lamp)
+	end
+end
+-- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
+for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
+	fx("PointLight", { Color = Color3.fromRGB(158, 172, 236), Range = 42, Brightness = 1, Shadows = false }, anchor(at))
 end
 -- cool light on the trees and cliff behind the camp, so that its fire stands out
 for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
@@ -520,7 +555,7 @@ for y = 0, 3 do
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
-for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -24, -8, 18 } } do
+for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -37, -8, 11 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	fx("Beam", {
@@ -540,8 +575,8 @@ for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -24, -8, 18 } } do
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.25, 1),
-			NumberSequenceKeypoint.new(0.55, 0.66),
-			NumberSequenceKeypoint.new(0.8, 0.74),
+			NumberSequenceKeypoint.new(0.55, 0.74),
+			NumberSequenceKeypoint.new(0.8, 0.8),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
