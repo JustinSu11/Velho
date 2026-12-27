@@ -1,8 +1,8 @@
 # Make the climb playable on a phone and with a controller
 
-- **Status:** open
-- **Updated:** 2026-12-27 00:28 UTC, by Claude
-- **Reply:**
+- **Status:** blocked
+- **Updated:** 2026-12-27 00:52 UTC, by Astra
+- **Reply:** Fixed Cast and Use overlapping Jump and added controller focus and prompts. Local Studio landscape preview on 9a61639, before final hint refresh. Virtual touch cleared floors 1 and 2 on iPhone 7 and iPad 6, reached floor 3 on tablet. Attempts ended in acid or enemy deaths. [Small phone captures](../qa/controls/) include combat, retry, clear, choice, editor and door. P then B on baseline 9ffbaf2 showed 59–60 fps and 19 ms worst sampled frame on PC. Still need the checkpoint and full climbs. Studio sent ButtonA as keyboard input so controller play remains unverified. The three PR 18 cases need multiple clients. Lune regressions pass.
 
 Nobody has tried the game on a phone, and phone speed is its biggest unknown.
 

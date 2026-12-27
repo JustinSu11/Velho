@@ -11,7 +11,7 @@ Justin wants the work and its token cost shared, so each side has three pieces t
 | **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
 | **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
 | **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | ready, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
-| **Phones and controllers** | Astra | ready, [request](handoff/D12270030-phones-and-controllers.md) | `src/client/init.client.luau`, `Hud` |
+| **Phones and controllers** | Astra | partial Studio test, [request](handoff/D12270030-phones-and-controllers.md) | `src/client/init.client.luau`, `Hud` |
 
 After those:
 
