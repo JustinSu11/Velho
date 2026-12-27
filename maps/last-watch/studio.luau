@@ -204,9 +204,9 @@ pcall(function()
 end)
 L.ClockTime = 10.6
 L.GeographicLatitude = -28
-L.Brightness = 3
-L.Ambient = Color3.fromRGB(96, 128, 126)
-L.OutdoorAmbient = Color3.fromRGB(138, 172, 164)
+L.Brightness = 2.9
+L.Ambient = Color3.fromRGB(62, 84, 92)
+L.OutdoorAmbient = Color3.fromRGB(92, 120, 124)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -214,25 +214,28 @@ L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
-L.FogColor = Color3.fromRGB(118, 168, 160)
-L.FogStart = 40
-L.FogEnd = 560
+L.FogColor = Color3.fromRGB(96, 142, 140)
+L.FogStart = 60
+L.FogEnd = 540
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.15, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.18, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
 	local dome = AssetService:CreateEditableMesh()
 	local down = dome:AddNormal(-Vector3.yAxis)
 	local rings: { { number } } = {}
-	local tones: { number } = {}
+	local tones: { { number } } = {}
 	for i = 0, 11 do
 		local a = math.rad((i - 3) * 11.25)
 		rings[i + 1] = {}
-		tones[i + 1] =
-			dome:AddColor(Color3.fromRGB(118, 168, 160):Lerp(Color3.fromRGB(60, 118, 126), math.max(i - 3, 0) / 8), 1)
+		tones[i + 1] = {}
+		local tone = Color3.fromRGB(96, 142, 140):Lerp(Color3.fromRGB(38, 78, 92), math.max(i - 3, 0) / 8)
 		for k = 0, 31 do
 			local b = k / 32 * 2 * math.pi
+			-- the sky is palest behind the last tower
+			local pale = math.max(-math.sin(b), 0) ^ 6 * math.max(1 - math.abs(i - 4.5) / 4, 0)
+			tones[i + 1][k + 1] = dome:AddColor(tone:Lerp(Color3.fromRGB(214, 226, 190), pale * 0.8), 1)
 			rings[i + 1][k + 1] = dome:AddVertex(
 				Vector3.new(math.cos(b) * math.cos(a) * 760, math.sin(a) * 460 - 60, math.sin(b) * math.cos(a) * 760)
 			)
@@ -244,7 +247,7 @@ do
 			for _, t in { { i, k, i, m, i + 1, m }, { i, k, i + 1, m, i + 1, k } } do
 				local face = dome:AddTriangle(rings[t[1]][t[2]], rings[t[3]][t[4]], rings[t[5]][t[6]])
 				dome:SetFaceNormals(face, { down, down, down })
-				dome:SetFaceColors(face, { tones[t[1]], tones[t[3]], tones[t[5]] })
+				dome:SetFaceColors(face, { tones[t[1]][t[2]], tones[t[3]][t[4]], tones[t[5]][t[6]] })
 			end
 		end
 	end
@@ -315,6 +318,29 @@ motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.8)
 motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
 motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 40, 2.5, 0.4)
 motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.26)
+
+-- mist that lies on the ground, thickest round the acid
+for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110, 4 }, { 88, 20, 30, 120, 4 } } do
+	fx("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(150, 190, 182)),
+		LightInfluence = 1,
+		Size = NumberSequence.new(9, 10),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.9),
+			NumberSequenceKeypoint.new(0.7, 0.9),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(9, 14),
+		Rate = m[5],
+		Speed = NumberRange.new(0.3, 1),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-6, 6),
+		Shape = Enum.ParticleEmitterShape.Box,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+	}, anchor(Vector3.new(m[1], 1.5, m[2]), Vector3.new(m[3], 2, m[4])))
+end
 
 -- sun shafts: thin layers of growing width, so the edge is soft
 for _, sh in { { -60, -30, 24 }, { 66, 58, 22 }, { 0, -4, 30 }, { 30, -70, 18 }, { -84, 4, 16 } } do
