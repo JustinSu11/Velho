@@ -171,6 +171,13 @@ local SUN = Lighting:GetSunDirection()
 -- Tree crowns cast shadows, or the sun leaks through and leaves white slivers on the edges behind them.
 -- Only these let it through, where their shadow would fall on the middle.
 local OPEN: { [string]: boolean } = { tree_a = true, tree_b = true, giant = true }
+-- Only shapes that something can bump into need an exact collision shape. It takes long to work out.
+local bumped: { [string]: boolean } = {}
+for _, info in scene.parts do
+	if info.solid then
+		bumped[info.mesh] = true
+	end
+end
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -187,7 +194,7 @@ for _, info in scene.parts do
 			else Enum.CollisionFidelity.PreciseConvexDecomposition
 		made = AssetService:CreateMeshPartAsync(
 			content,
-			{ CollisionFidelity = if HARD[mat] then shape else Enum.CollisionFidelity.Box }
+			{ CollisionFidelity = if HARD[mat] and bumped[info.mesh] then shape else Enum.CollisionFidelity.Box }
 		)
 		made.Anchored = true
 		made.CanTouch = false
@@ -216,6 +223,12 @@ for _, info in scene.parts do
 	local p = made:Clone()
 	p.Name = info.mesh
 	p.Color = DIM[mat] or Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
+	if string.find(info.mesh, "^warden") and mat == "stone" and not string.find(info.mesh, "_lit") then
+		p.Color = Color3.new(info.tint, info.tint * 0.95, info.tint) -- less green than the tint above gives
+	end
+	if info.mesh == "wall_c_stone" and info.pos[1] > 0 then
+		p.Color = Color3.new(0.5, 0.5, 0.52) -- sun and campfire both reach this wall
+	end
 	p.CanCollide = info.solid and HARD[mat] == true
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
@@ -412,24 +425,23 @@ for _, l in scene.lights do
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
-		Range = l.range,
-		Brightness = if l.kind == "pale" then l.strong * 0.55 else l.strong,
+		Range = if l.kind == "sick" then l.range * 0.6 else l.range, -- further out it paints the standing stones yellow
+		Brightness = if l.kind == "pale" then l.strong * 0.4 else l.strong,
 		Shadows = false,
 	}, anchor(at))
 end
--- each unlit giant that still has its head gets more light on the head than on the body
+-- each giant's head is a mesh of its own: a lamp from below the chin's height lights the face, not the body
 for _, info in scene.parts do
-	if info.mesh == "warden_stone" or info.mesh == "warden_worn_stone" or info.mesh == "warden_shy_stone" then
-		local body = Vector3.new(info.pos[1], info.pos[2], info.pos[3])
-		local head = body + Vector3.new(0, info.size[2] * 0.36, 0)
-		local from = Vector3.new(body.X * 0.68, body.Y + 4, body.Z * 0.68)
-		local lamp = anchor(from)
-		lamp.CFrame = CFrame.lookAt(from, head)
+	if string.find(info.mesh, "^warden") and string.find(info.mesh, "_stone_2$") then
+		local lit = info.mesh == "warden_lit_stone_2"
+		local head = Vector3.new(info.pos[1], info.pos[2], info.pos[3])
+		local lamp = anchor(Vector3.new(head.X * 0.72, head.Y - 8, head.Z * 0.72))
+		lamp.CFrame = CFrame.lookAt(lamp.Position, head)
 		fx("SpotLight", {
-			Color = PALE,
+			Color = if lit then WARM else PALE,
 			Range = 60,
-			Angle = 38,
-			Brightness = 2.2,
+			Angle = 42,
+			Brightness = if lit then 0.8 else 2.8,
 			Face = Enum.NormalId.Front,
 			Shadows = false,
 		}, lamp)
@@ -555,7 +567,7 @@ for y = 0, 3 do
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
-for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -37, -8, 11 } } do
+for _, sh in { { 66, 58, 22 }, { -37, -8, 11 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	fx("Beam", {
@@ -580,6 +592,35 @@ for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -37, -8, 11 } } do
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
+end
+
+-- pale haze between the main trees and the cliffs: soft sheets that stand behind the giants
+for k = 0, 21 do
+	local a = k / 22 * 2 * math.pi
+	local foot = Vector3.new(math.cos(a) * 150, -5, math.sin(a) * 150)
+	local top = anchor(foot + Vector3.new(0, 125, 0))
+	fx("Beam", {
+		Attachment0 = fx("Attachment", {}, top),
+		Attachment1 = fx("Attachment", {}, anchor(foot)),
+		Width0 = 90,
+		Width1 = 90,
+		Segments = 20,
+		FaceCamera = true,
+		LightEmission = 0.1,
+		LightInfluence = 0,
+		TextureContent = SOFT,
+		TextureMode = Enum.TextureMode.Stretch,
+		TextureLength = 1,
+		TextureSpeed = 0,
+		Color = ColorSequence.new(Color3.fromRGB(150, 188, 178)),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.8),
+			NumberSequenceKeypoint.new(0.85, 0.72),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, top).Name =
+		"Haze"
 end
 
 local cam = workspace.CurrentCamera
