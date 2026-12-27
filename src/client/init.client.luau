@@ -147,7 +147,11 @@ end
 
 -- ---------- after a fight ----------
 local REWARD_TEXT = { Spell = "Reward: new spell", Slot = "Reward: +1 wand slot", Heal = "Reward: +50 health" }
-local KEY = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Use" else "E"
+local function tutorial()
+	local keys = Hud.controls()
+	local cast = if keys.touch then "Hold Cast to fire" else keys.cast .. " to cast"
+	return cast .. "  ·  Hold " .. keys.hover .. " to hover\nShoot the barrels. Oil burns everyone."
+end
 
 local function nameOf(id: number): string
 	local mate = Players:GetPlayerByUserId(id)
@@ -179,17 +183,17 @@ local function doorHint()
 	if S.mode ~= "play" or not S.door then
 		return
 	end
-	Hud.hint(
-		if S.watching
-			then WATCHING
-			elseif S.needed and S.needed > 1 and S.atDoor > 0 then S.atDoor
-				.. " of "
-				.. S.needed
-				.. " at the door. The group leaves within "
-				.. Config.NET.DOOR_SECONDS
-				.. " seconds."
-			else "Walk to the glowing door when you're ready. Press " .. KEY .. " to change your wands."
-	)
+	Hud.hint(if S.watching
+		then WATCHING
+		elseif S.needed and S.needed > 1 and S.atDoor > 0 then S.atDoor
+			.. " of "
+			.. S.needed
+			.. " at the door. The group leaves within "
+			.. Config.NET.DOOR_SECONDS
+			.. " seconds."
+		else function()
+			return "Walk to the glowing door. " .. Hud.controls().use .. " edits wands."
+		end)
 end
 
 local function backToPlay()
@@ -288,9 +292,7 @@ function on.room(info, cells: buffer)
 		if S.watching
 			then WATCHING
 			elseif info.late then "You joined partway up, so the next boss won't earn you a checkpoint."
-			elseif
-				S.floor == 1 or first
-			then "Click to cast  ·  Hold Space to hover  ·  1 / 2 to swap wands\nShoot the barrels. Fire and oil don't care whose side you're on."
+			elseif S.floor == 1 or first then tutorial
 			else ""
 	)
 	Hud.fade(false)
@@ -347,7 +349,10 @@ function happened.down(e)
 	if e.id == player.UserId then
 		S.cause = e.cause
 	else
-		Hud.hint(nameOf(e.id) .. " is down! Get to them and hold " .. KEY .. ".")
+		local name = nameOf(e.id)
+		Hud.hint(function()
+			return name .. " is down! Get to them and hold " .. Hud.controls().use .. "."
+		end)
 	end
 end
 function happened.revive(e)
@@ -570,9 +575,10 @@ local lastJump = -10
 UserInputService.JumpRequest:Connect(function()
 	lastJump = os.clock()
 end)
-local function wantsHover(): boolean
+local function wantsHover(hum: Humanoid): boolean
 	return UserInputService:IsKeyDown(Enum.KeyCode.Space)
 		or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA)
+		or (UserInputService.TouchEnabled and hum.Jump)
 		or os.clock() - lastJump < 0.12
 end
 
@@ -588,7 +594,7 @@ local function movePlayer(dt: number)
 		S.airTime = 0
 	else
 		S.airTime = (S.airTime or 0) + dt
-		if free and S.airTime > 0.22 and S.hover > 0 and wantsHover() then
+		if free and S.airTime > 0.22 and S.hover > 0 and wantsHover(hum) then
 			S.hover = math.max(0, S.hover - dt / Config.HOVER_SECONDS)
 			local v = root.AssemblyLinearVelocity
 			root.AssemblyLinearVelocity = Vector3.new(v.X, Config.HOVER_SPEED, v.Z)
@@ -645,7 +651,7 @@ local function rescue()
 		if S.using then
 			S.reviving = id
 		end
-		Hud.revive(nameOf(id), S.mates[id].downLeft, S.mates[id].revived, KEY)
+		Hud.revive(nameOf(id), S.mates[id].downLeft, S.mates[id].revived, Hud.controls().use)
 	else
 		Hud.revive(nil)
 	end
@@ -789,45 +795,50 @@ RunService:BindToRenderStep("Wand", Enum.RenderPriority.Camera.Value + 1, functi
 end)
 
 -- ---------- input ----------
-ContextActionService:BindAction("Cast", function(_, state)
+local function cast(_, state)
+	-- A trigger sends Change as its pressure varies. Only releasing or canceling ends a hold.
+	if state == Enum.UserInputState.Change then
+		return Enum.ContextActionResult.Pass
+	end
 	S.held = state == Enum.UserInputState.Begin and S.mode == "play" and S.body.up
 	if S.held then
 		S.clicks += 1
 	end -- counted, so a click still casts if its message is lost
 	return Enum.ContextActionResult.Pass
-end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
-ContextActionService:SetTitle("Cast", "Cast")
-ContextActionService:SetPosition("Cast", UDim2.new(1, -170, 1, -90))
+end
+ContextActionService:BindAction("Cast", cast, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
 
-local function onPress(name: string, touch: boolean, fn: () -> (), ...: Enum.KeyCode)
+local function onPress(name: string, fn: () -> (), ...: Enum.KeyCode)
 	ContextActionService:BindAction(name, function(_, state)
 		if state == Enum.UserInputState.Begin and S.mode == "play" then
 			fn()
 		end
 		return Enum.ContextActionResult.Pass
-	end, touch, ...)
-	if touch then
-		ContextActionService:SetTitle(name, name)
-	end
+	end, false, ...)
 end
 local function swapTo(i: number)
 	S.active = i
 	Hud.wand(S.wands, S.active)
 end
-onPress("Wand 1", false, function()
+onPress("Wand 1", function()
 	swapTo(1)
 end, Enum.KeyCode.One)
-onPress("Wand 2", false, function()
+onPress("Wand 2", function()
 	swapTo(2)
 end, Enum.KeyCode.Two)
-onPress("Swap", true, function()
-	swapTo(3 - S.active)
-end, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
-ContextActionService:SetPosition("Swap", UDim2.new(1, -170, 1, -160))
+local function swap()
+	if S.mode == "play" then
+		swapTo(3 - S.active)
+	end
+end
+onPress("Swap", swap, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 -- Hold to revive someone close by. Otherwise it opens your wands once the floor is clear.
-ContextActionService:BindAction("Use", function(_, state)
-	S.using = state == Enum.UserInputState.Begin
-	if S.using and S.mode == "play" and S.body.up and not S.near and S.door then
+local function use(_, state)
+	if state == Enum.UserInputState.Change then
+		return Enum.ContextActionResult.Pass
+	end
+	S.using = state == Enum.UserInputState.Begin and S.mode == "play"
+	if S.using and S.body.up and not S.near and S.door then
 		for id, b in S.mates do
 			if not b.up and not b.out then -- the menu would stop the time you have to reach them
 				reviveFirst(id)
@@ -838,9 +849,8 @@ ContextActionService:BindAction("Use", function(_, state)
 		editWands()
 	end
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-ContextActionService:SetTitle("Use", "Use")
-ContextActionService:SetPosition("Use", UDim2.new(1, -95, 1, -170))
+end
+ContextActionService:BindAction("Use", use, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 local function showPerf(shown: boolean)
 	-- Start counting now, so slow frames from joining don't show up as slow play.
 	if shown and not perf.shown then
@@ -851,10 +861,10 @@ local function showPerf(shown: boolean)
 		Hud.perf("")
 	end
 end
-onPress("Perf", false, function()
+onPress("Perf", function()
 	showPerf(not perf.shown)
 end, Enum.KeyCode.P)
-onPress("Stress", false, function() -- worst case on purpose, see the server
+onPress("Stress", function() -- worst case on purpose, see the server
 	showPerf(true)
 	act:FireServer("stress")
 end, Enum.KeyCode.B)
@@ -872,6 +882,14 @@ for _, kind in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGu
 	end)
 end
 Hud.start(player:WaitForChild("PlayerGui"))
+if UserInputService.TouchEnabled then
+	Hud.touch(cast, use, swap)
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+		S.held, S.using = false, false
+	end
+end)
 
 local joined = false
 local function onCharacter(c: Model)
