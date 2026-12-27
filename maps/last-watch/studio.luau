@@ -168,7 +168,8 @@ for _, info in scene.parts do
 		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(editable))
 		assert(ok == Enum.CreateContentResult.Success, "content: " .. info.mesh)
 		editable:Destroy()
-		local shape = if mat == "rock"
+		-- a hull fills hollows, and a cliff's hollow holds the arrival
+		local shape = if mat == "rock" and not string.find(info.mesh, "^cliff")
 			then Enum.CollisionFidelity.Hull
 			else Enum.CollisionFidelity.PreciseConvexDecomposition
 		made = AssetService:CreateMeshPartAsync(
@@ -260,12 +261,14 @@ for k = 0, 63 do
 		block(Vector3.new(14, 80, 1), CFrame.lookAt(at, Vector3.new(0, 30, 0)))
 	end
 end
+-- the bars at the top of the gate stairs: without this you walk through them and fall out of the map
+block(Vector3.new(16, 24, 1), CFrame.new(0, 16, -129))
 local spawnPad = Instance.new("SpawnLocation")
 spawnPad.Anchored = true
 spawnPad.Transparency = 1
 spawnPad.CanCollide = false
 spawnPad.Size = Vector3.new(8, 1, 8)
-spawnPad.CFrame = CFrame.new(scene.spawn[1], scene.spawn[2] + 1, scene.spawn[3])
+spawnPad.CFrame = CFrame.new(scene.spawn[1], scene.spawn[2] + 1, scene.spawn[3] - 6) -- the cliff starts right behind it
 for _, d in spawnPad:GetChildren() do
 	d:Destroy()
 end
