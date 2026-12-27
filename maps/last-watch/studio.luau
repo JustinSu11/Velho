@@ -66,7 +66,7 @@ local DIM: { [string]: Color3 } = {
 	glow = Color3.new(0.6, 0.64, 0.66),
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.1 }
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.3 }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -95,6 +95,7 @@ for _, info in scene.parts do
 			or mat == "fire"
 			or mat == "water"
 			or mat == "pave"
+			or mat == "damp"
 			or info.piece == "ground"
 		)
 		first[info.mesh] = made
@@ -108,7 +109,9 @@ for _, info in scene.parts do
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
 	if mat == "oil" then
-		p.Reflectance = 0.04
+		p.Reflectance = 0.1
+	elseif mat == "water" then
+		p.Reflectance = 0.06
 	end
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
@@ -205,8 +208,8 @@ end)
 L.ClockTime = 10.6
 L.GeographicLatitude = -28
 L.Brightness = 2.9
-L.Ambient = Color3.fromRGB(62, 84, 92)
-L.OutdoorAmbient = Color3.fromRGB(92, 120, 124)
+L.Ambient = Color3.fromRGB(78, 100, 108)
+L.OutdoorAmbient = Color3.fromRGB(106, 134, 138)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -285,12 +288,52 @@ for _, l in scene.lights do
 	}, anchor(Vector3.new(l.at[1], l.at[2], l.at[3])))
 end
 for _, f in scene.fires do
-	fx("Fire", {
-		Size = math.min(f[4] * 1.5, 30),
-		Heat = 14,
-		Color = Color3.fromRGB(255, 142, 52),
-		SecondaryColor = Color3.fromRGB(120, 52, 30),
-	}, anchor(Vector3.new(f[1], f[2], f[3])))
+	local at, big = Vector3.new(f[1], f[2], f[3]), math.clamp(f[4], 1.6, 9)
+	local bed = anchor(at + Vector3.new(0, big * 0.12, 0), Vector3.new(big * 0.75, 0.4, big * 0.75))
+	local function flames(size: number, rate: number, life: number, hot: Color3, cool: Color3)
+		fx("ParticleEmitter", {
+			Texture = "rbxasset://textures/particles/fire_main.dds",
+			Color = ColorSequence.new(hot, cool),
+			LightEmission = 0.85,
+			LightInfluence = 0,
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, size * 0.75),
+				NumberSequenceKeypoint.new(0.35, size),
+				NumberSequenceKeypoint.new(1, size * 0.15),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.7),
+				NumberSequenceKeypoint.new(0.25, 0.25),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Lifetime = NumberRange.new(life * 0.7, life),
+			Rate = rate,
+			Speed = NumberRange.new(big * 0.9, big * 1.5),
+			SpreadAngle = Vector2.new(9, 9),
+			Rotation = NumberRange.new(-25, 25),
+			RotSpeed = NumberRange.new(-40, 40),
+			Shape = Enum.ParticleEmitterShape.Box,
+			ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+		}, bed)
+	end
+	flames(big * 0.85, 26, 1, Color3.fromRGB(255, 170, 70), Color3.fromRGB(214, 60, 20))
+	flames(big * 0.5, 18, 0.7, Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 140, 40))
+	fx("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(58, 60, 64)),
+		LightInfluence = 0.6,
+		Size = NumberSequence.new(big * 0.4, math.min(big * 1.3, 10)),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.82),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(3, 5),
+		Rate = 5,
+		Speed = NumberRange.new(big * 0.6, big),
+		Rotation = NumberRange.new(0, 360),
+		SpreadAngle = Vector2.new(12, 12),
+	}, anchor(at + Vector3.new(0, big, 0)))
 end
 local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
@@ -314,10 +357,10 @@ local function motes(at: Vector3, size: Vector3, color: Color3, rate: number, ri
 		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 	}, anchor(at, size))
 end
-motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.8)
+motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.5)
 motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
 motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 40, 2.5, 0.4)
-motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.26)
+motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.15)
 
 -- mist that lies on the ground, thickest round the acid
 for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110, 4 }, { 88, 20, 30, 120, 4 } } do
@@ -343,16 +386,16 @@ for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110
 end
 
 -- sun shafts: thin layers of growing width, so the edge is soft
-for _, sh in { { -60, -30, 24 }, { 66, 58, 22 }, { 0, -4, 30 }, { 30, -70, 18 }, { -84, 4, 16 } } do
+for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { 0, -4, 34 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	local a0, a1 = fx("Attachment", {}, top), fx("Attachment", {}, foot)
-	for layer = 1, 8 do
+	for layer = 1, 20 do
 		fx("Beam", {
 			Attachment0 = a0,
 			Attachment1 = a1,
-			Width0 = sh[3] * 0.7 * layer / 8,
-			Width1 = sh[3] * 1.4 * layer / 8,
+			Width0 = sh[3] * 0.8 * layer / 20,
+			Width1 = sh[3] * 1.6 * layer / 20,
 			FaceCamera = true,
 			LightEmission = 0.5,
 			LightInfluence = 0,
@@ -360,8 +403,8 @@ for _, sh in { { -60, -30, 24 }, { 66, 58, 22 }, { 0, -4, 30 }, { 30, -70, 18 },
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
 				NumberSequenceKeypoint.new(0.3, 1),
-				NumberSequenceKeypoint.new(0.55, 0.965),
-				NumberSequenceKeypoint.new(0.8, 0.97),
+				NumberSequenceKeypoint.new(0.55, 0.985),
+				NumberSequenceKeypoint.new(0.8, 0.987),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}, top)
