@@ -19,12 +19,16 @@ Sim.__index = Sim
 
 local AIR, STONE, WOOD, OIL, WATER, FIRE, ACID, BEDROCK, GLASS = 0, 1, 2, 3, 4, 5, 6, 7, 8
 local FLOW = 6 -- how far a liquid looks sideways for a lower spot
+-- The most cells updated in one step. The rest go first in the next one, so a huge
+-- fire on a grand floor burns a little slower instead of slowing the server down.
+local BUDGET = 6000
 local LIFE_OIL, LIFE_WOOD, LIFE_AIR = 26, 70, 5 -- fire lifetimes, in ticks
 local r8, w8 = buffer.readu8, buffer.writeu8
 local rnd, floor = math.random, math.floor
 
--- X, Y, Z are inside sizes; one layer of unbreakable bedrock is added around them.
-function Sim.new(X: number, Y: number, Z: number)
+-- X, Y, Z are inside sizes, up to 250; one layer of unbreakable bedrock is added
+-- around them. An open floor has no ceiling: spells fly on above the cells.
+function Sim.new(X: number, Y: number, Z: number, open: boolean?)
 	X += 2
 	Y += 2
 	Z += 2
@@ -38,6 +42,7 @@ function Sim.new(X: number, Y: number, Z: number)
 		SZ = X,
 		SY = X * Z,
 		n = n,
+		open = open == true,
 		grid = buffer.create(n),
 		life = buffer.create(n),
 		queued = buffer.create(n),
@@ -49,14 +54,22 @@ function Sim.new(X: number, Y: number, Z: number)
 		chunkOf = buffer.create(n * 2),
 		dirty = buffer.create(CX * CY * CZ),
 	}, Sim)
+	-- Whole rows at a time, because a grand floor has two million cells.
+	local grid, chunkOf, row = self.grid, self.chunkOf, buffer.create(X * 2)
 	for y = 0, Y - 1 do
 		for z = 0, Z - 1 do
-			for x = 0, X - 1 do
-				local i = x + z * X + y * X * Z
-				buffer.writeu16(self.chunkOf, i * 2, x // CH + (z // CH) * CX + (y // CH) * CX * CZ)
-				if x == 0 or y == 0 or z == 0 or x == X - 1 or y == Y - 1 or z == Z - 1 then
-					w8(self.grid, i, BEDROCK)
+			local i = z * X + y * X * Z
+			if z % CH == 0 then
+				for x = 0, X - 1 do
+					buffer.writeu16(row, x * 2, x // CH + (z // CH) * CX + (y // CH) * CX * CZ)
 				end
+			end
+			buffer.copy(chunkOf, i * 2, row)
+			if y == 0 or z == 0 or y == Y - 1 or z == Z - 1 then
+				buffer.fill(grid, i, BEDROCK, X)
+			else
+				w8(grid, i, BEDROCK)
+				w8(grid, i + X - 1, BEDROCK)
 			end
 		end
 	end
@@ -65,8 +78,11 @@ end
 
 function Sim:get(x: number, y: number, z: number): number
 	x, y, z = floor(x), floor(y), floor(z)
-	if x < 0 or y < 0 or z < 0 or x >= self.X or y >= self.Y or z >= self.Z then
+	if x < 0 or y < 0 or z < 0 or x >= self.X or z >= self.Z then
 		return BEDROCK
+	end
+	if y >= self.Y - 1 then
+		return if self.open and x > 0 and z > 0 and x < self.X - 1 and z < self.Z - 1 then AIR else BEDROCK
 	end
 	return r8(self.grid, x + z * self.SZ + y * self.SY)
 end
@@ -108,6 +124,20 @@ function Sim:fill(x0, y0, z0, x1, y1, z1, m: number)
 			for x = x0, x1 do
 				self:put(x, y, z, m)
 			end
+		end
+	end
+end
+
+-- Like fill, for building a floor before the fight and before Sync.full: nothing
+-- wakes up, so liquids must be laid where they would come to rest.
+function Sim:lay(x0, y0, z0, x1, y1, z1, m: number)
+	x0, x1 = math.max(1, x0), math.min(self.X - 2, x1)
+	if x0 > x1 then
+		return
+	end
+	for y = math.max(1, y0), math.min(self.Y - 2, y1) do
+		for z = math.max(1, z0), math.min(self.Z - 2, z1) do
+			buffer.fill(self.grid, x0 + z * self.SZ + y * self.SY, m, x1 - x0 + 1)
 		end
 	end
 end
@@ -219,10 +249,15 @@ function Sim:step(): number
 	local side = { 1, -1, SZ, -SZ }
 	local around = { 1, -1, SZ, -SZ, SY, -SY }
 
-	for k = 1, #list do
+	local count = math.min(#list, BUDGET)
+	if #list > count then
+		nn = #list - count
+		table.move(list, count + 1, #list, 1, nxt)
+	end
+	for k = 1, count do
 		w8(q, list[k], 0)
 	end
-	for k = 1, #list do
+	for k = 1, count do
 		local i = list[k]
 		local m = r8(g, i)
 		if m == WATER or m == OIL or m == ACID then
@@ -332,10 +367,9 @@ function Sim:step(): number
 			end
 		end
 	end
-	local processed = #list
 	table.clear(list)
 	self.awake, self.nextAwake = nxt, list
-	return processed
+	return count
 end
 
 return Sim

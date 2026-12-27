@@ -5,6 +5,7 @@
 local Combat = require(script.Parent.Combat)
 local Config = require(script.Parent.Config)
 local Enemies = require(script.Parent.Enemies)
+local Paths = require(script.Parent.Paths)
 local Phoenix = require(script.Parent.Phoenix)
 local Projectiles = require(script.Parent.Projectiles)
 local Rooms = require(script.Parent.Rooms)
@@ -21,10 +22,14 @@ local TICK = 1 / Config.SIM_HZ
 local EYE = 4.5 -- spells leave from this far above the feet
 local SPREAD = math.rad(4) -- angle between spells cast at the same time
 local CLEAR_HEAL = 15
+local FAR = 60 -- beyond the reach of every enemy
+local SKY = 200 -- the highest a player can be on a floor without a ceiling
 local SPAWN_X, SPAWN_Z = { 0, 3, -3, 6 }, 5 -- side by side in the entrance
 
-function World.new(kind: string, depth: number)
-	local room = Rooms.build(kind, depth)
+-- room is what Rooms.build returns. A grand floor also has spawn = { x, y, z },
+-- where the group arrives, and an open sim, which makes enemies walk around cover.
+function World.new(kind: string, depth: number, room: any?)
+	room = room or Rooms.build(kind, depth)
 	for i, e in room.enemies do
 		e.id = i
 	end
@@ -33,6 +38,8 @@ function World.new(kind: string, depth: number)
 		name = room.name,
 		depth = depth,
 		sim = room.sim,
+		spawn = room.spawn or { x = 1 + Config.ROOM_X / 2, y = 1, z = SPAWN_Z },
+		paths = if room.sim.open then Paths.new(room.sim) else nil,
 		enemies = room.enemies,
 		shots = {},
 		players = {}, -- id -> body
@@ -80,7 +87,7 @@ function World:addPlayer(id, body: any?)
 	b.oil, b.wet, b.burn, b.inAcid = 0, 0, 0, false
 	b.held, b.tapped, b.cooldown, b.reviving = false, false, 0, nil
 	table.insert(self.order, b)
-	b.x, b.y, b.z = 1 + Config.ROOM_X / 2 + SPAWN_X[#self.order], 1, SPAWN_Z
+	b.x, b.y, b.z = self.spawn.x + SPAWN_X[#self.order], self.spawn.y, self.spawn.z
 	b.dx, b.dy, b.dz = 0, 0, 1
 	self.players[id] = b
 	listBodies(self)
@@ -110,9 +117,10 @@ function World:input(id, new)
 		return
 	end
 	if number(new.x) and number(new.y) and number(new.z) then
-		b.x = math.clamp(new.x, 1, 1 + Config.ROOM_X)
-		b.y = math.clamp(new.y, 1, 1 + Config.ROOM_Y)
-		b.z = math.clamp(new.z, 1, 1 + Config.ROOM_Z)
+		local sim = self.sim
+		b.x = math.clamp(new.x, 1, sim.X - 1)
+		b.y = math.clamp(new.y, 1, if sim.open then SKY else sim.Y - 1)
+		b.z = math.clamp(new.z, 1, sim.Z - 1)
 	end
 	if number(new.dx) and number(new.dy) and number(new.dz) then
 		local d = math.sqrt(new.dx * new.dx + new.dy * new.dy + new.dz * new.dz)
@@ -192,6 +200,30 @@ local function target(self, e)
 	end
 	e.target = if best then best.id else nil
 	return best
+end
+
+-- What an enemy walks at. On a grand floor with something in the way, that is a
+-- point far along the path, too far off to attack, until the player is in reach.
+local function lead(self, e, prey)
+	local paths = self.paths
+	if not paths or e.wind > 0 then
+		return prey
+	end
+	local flat = math.sqrt((prey.x - e.x) ^ 2 + (prey.z - e.z) ^ 2)
+	if flat < e.r + 5 and math.abs(prey.y - e.y) < e.h then
+		return prey
+	end
+	if e.def.shoot and flat < 34 and self.sim:clearLine(e.x, e.y + 3, e.z, prey.x, prey.y + 3, prey.z) then
+		return prey
+	end
+	if paths:straight(e, prey, e.r) then
+		return prey
+	end
+	local dx, dz = paths:toward(e, prey.id)
+	if not dx then
+		return prey
+	end
+	return { x = e.x + dx * FAR, y = e.y, z = e.z + dz * FAR }
 end
 
 local function impact(self, p, x, y, z, hitBody)
@@ -300,9 +332,19 @@ function World:step(dt: number)
 			nil
 		)
 	end
+	if self.paths then
+		local chased = {}
+		for _, e in self.enemies do
+			local b = if e.hp > 0 and e.target then self.players[e.target] else nil
+			if b then
+				chased[b.id] = b
+			end
+		end
+		self.paths:step(chased)
+	end
 	for _, e in self.enemies do
 		local prey = if e.hp > 0 then target(self, e) else nil
-		if prey and Enemies.step(e, sim, prey, self.enemies, dt, enemyShoot) == "smash" then
+		if prey and Enemies.step(e, sim, lead(self, e, prey), self.enemies, dt, enemyShoot) == "smash" then
 			emit(self, { type = "smash", x = e.x, y = e.y, z = e.z })
 		end
 	end

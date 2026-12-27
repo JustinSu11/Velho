@@ -48,6 +48,7 @@ for k = 1, 300 do
 			end
 			if math.random() < chance then
 				buffer.writeu8(sim.grid, i, m)
+				buffer.writeu8(sim.dirty, buffer.readu16(sim.chunkOf, i * 2), 1) -- as Sim does for every change
 			end
 		end
 		local change = Sync.changes(sim, seen)
