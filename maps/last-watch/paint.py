@@ -33,8 +33,8 @@ def shift(a, x, y): return np.roll(a, (y, x), (0, 1))
 def rock(g):
     """Cliff stone: layers, cracks with a pale lower lip, lichen and dark water marks."""
     lay = noise(g, 7, (9, 1)); e, cell = cells(g, 26, .55, 60); h = .45 + .3 * (lay - .5) + .25 * (noise(g, 26) - .5) + .3 * (cell - .5); f = strokes(g, h, 5200, 44, 11, 6, 16, .07); crack = np.clip(1 - e / 4.5, 0, 1) * (noise(g, 34) > .4)
-    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .45 * crack) + .14 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
-    li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .9
+    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .24 * crack) + .07 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
+    li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .5
 def stone(g):
     """Cut stone: chisel marks, chips, stains."""
     h = .5 + .35 * (noise(g, 30) - .5) + .3 * (noise(g, 9) - .5); f = strokes(g, h, 7000, 26, 8, -18, 24, .07); e, _ = cells(g, 9, 1, 90); crack = np.clip(1 - e / 2.6, 0, 1) * (noise(g, 30) > .55); chip, id_ = cells(g, 170, 1, 8); chip = np.clip(chip / 7, 0, 1) * (id_ > .9)

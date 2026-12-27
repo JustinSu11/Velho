@@ -1,5 +1,5 @@
 """Carve stone. The results are kept in carved/, so a computer without scikit-image can still build the map. Rough blocks go into a grid of cells, melt into one solid, then get chipped, cracked and overgrown."""
-import os
+import hashlib, os
 import numpy as np
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
@@ -11,22 +11,23 @@ import solid as S
 
 HERE, done = os.path.join(os.path.dirname(os.path.abspath(__file__)), "carved"), []
 
-def keep(name, g):
+def keep(name, g, mark):
     """Store the triangles small: places in 16 bits, slants and colors in 8."""
-    d = {}
+    d = {"mark": np.array(mark)}        # a stone that did not change is not carved again
     for m, l in g.items():
         T, N, C = (np.concatenate([q[i] for q in l]) for i in range(3)); lo, hi = T.min((0, 1)), T.max((0, 1)); d.update({m + ".box": np.array([lo, hi]), m + ".T": np.uint16(np.round((T - lo) / (hi - lo + 1e-9) * 65535)), m + ".N": np.int8(np.round(N * 127)), m + ".C": np.uint8(np.round(C[..., :3] * 255)), m + ".uv": np.float16(C[..., 3:])})
     os.makedirs(HERE, exist_ok=True); np.savez_compressed(f"{HERE}/{name}.npz", **d)
 
 def recall(name):
     z = np.load(f"{HERE}/{name}.npz"); g = {}
-    for m in {k.split(".")[0] for k in z.files}: lo, hi = z[m + ".box"]; g[m] = [(z[m + ".T"] / 65535 * (hi - lo) + lo, z[m + ".N"] / 127., np.concatenate([z[m + ".C"] / 255., z[m + ".uv"].astype(float)], -1))]
+    for m in {k.split(".")[0] for k in z.files if k != "mark"}: lo, hi = z[m + ".box"]; g[m] = [(z[m + ".T"] / 65535 * (hi - lo) + lo, z[m + ".N"] / 127., np.concatenate([z[m + ".C"] / 255., z[m + ".uv"].astype(float)], -1))]
     return g
 
 def carve(P, mat, *a, mats=None, **k):
     """See sculpt below. Each call has its own number, and its own luck."""
     name = f"{len(done):02d}"; done.append(name); Q = S.Piece(); [Q.g.__setitem__(m, P.g.pop(m)) for m in [*(mats or [mat]), "cut"] if m in P.g]
-    if marching_cubes: sculpt(Q, mat, a[0], np.random.default_rng(len(done)), mats=mats, **k); keep(name, Q.g)
+    mark = hashlib.md5(b"".join(np.concatenate([l[i] for l in q])[..., :3].round(4).tobytes() for _, q in sorted(Q.g.items()) for i in (0, 2)) + repr((a[0].tolist(), sorted((x, str(y)) for x, y in k.items()))).encode() + open(__file__, "rb").read()).hexdigest(); old = f"{HERE}/{name}.npz"
+    if marching_cubes and not (os.path.exists(old) and str(np.load(old).get("mark")) == mark): sculpt(Q, mat, a[0], np.random.default_rng(len(done)), mats=mats, **k); keep(name, Q.g, mark)
     for m, l in recall(name).items(): P.g.setdefault(m, []).extend(l)
     P.carved = True; return P
 
@@ -51,10 +52,10 @@ def noise(rng, n, step):
 def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bump=.1, strata=0., grain=0., moss=.62, thick=.35, top=(.30, .46, .20), hang=0, foot=6., size=1., smooth=.5, mats=None):
     """smooth: 0 shades every chipped plane on its own, 1 rounds them. Turn the parts of a piece into one carved stone. v: cell size. melt: cells of softening. chip, crack, bump, strata, thick: depth in studs.
     moss: how level a face must be to grow it. hang: how many moss fringes. foot: height of the damp foot."""
-    src = [l for m in (mats or [mat]) for l in P.g.pop(m, [])]; T = np.concatenate([l[0] for l in src]); pad = 5 * v; lo = T.min((0, 1)) - pad; n = np.ceil((T.max((0, 1)) + pad - lo) / v).astype(int); occ = fill(T, lo, n, v)
-    f = nd.gaussian_filter((nd.distance_transform_edt(~occ) - nd.distance_transform_edt(occ)).astype(np.float32) * v, melt); near = np.abs(f) < 3.5
+    src = [l for m in (mats or [mat]) for l in P.g.pop(m, [])]; T = np.concatenate([l[0] for l in src]); pad = 5 * v; lo = T.min((0, 1)) - pad; n = np.ceil((T.max((0, 1)) + pad - lo) / v).astype(int); far = lambda T: (lambda o: (nd.distance_transform_edt(~o) - nd.distance_transform_edt(o)).astype(np.float32).reshape(n[0], fine, n[1], fine, n[2], fine).mean((1, 3, 5)) * v / fine)(fill(T, lo, n * fine, v / fine)); fine = 2 if n.prod() < 5e6 else 1          # twice as fine, or slanted faces come out in steps
+    f = nd.gaussian_filter(far(T), melt); near = np.abs(f) < 3.5
     if "cut" in P.g:                                         # hollows, such as eyes and a mouth
-        f = np.maximum(f, -nd.gaussian_filter((lambda o: (nd.distance_transform_edt(~o) - nd.distance_transform_edt(o)).astype(np.float32) * v)(fill(np.concatenate([l[0] for l in P.g.pop("cut")]), lo, n, v)), .5))
+        f = np.maximum(f, -nd.gaussian_filter(far(np.concatenate([l[0] for l in P.g.pop("cut")])), .5))
     edge = np.clip((nd.gaussian_filter(f, 3 / size) - f) / v, 0, 1.2)                                   # high on corners that stick out
     f += chip * edge * np.clip(noise(rng, n, 1.1 / v / size) + .25, 0, 1.2) + bump * noise(rng, n, .9 / v / size) + bump * 1.6 * noise(rng, n, 3 / v / size)
     a = np.abs(noise(rng, n, 4.2 / v / size) + .25 * noise(rng, n, 1.2 / v / size)); groove = np.clip(1 - a / .055, 0, 1) * np.clip(noise(rng, n, 5 / v / size) * 3 - .5, 0, 1); f += crack * groove
@@ -76,7 +77,7 @@ def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bu
     k = (1 + .09 * tone) * (1 + .22 * np.clip(e, 0, 1)) * (1 - .55 * np.clip(-h * 0 + c, 0, 1)) * (1 + .5 * np.clip(-h, -.7, .35)) * (.6 + .4 * np.clip(z / (foot * (1 + .3 * streak)) + .15, 0, 1)); k *= 1 - .2 * np.clip(streak * 2 - .4, 0, 1) * (np.abs(N[:, 2]) < .6)
     base = np.concatenate([l[2] for l in src]).mean(1); base[base[:, 1] > base[:, 0] * 1.12] = color; q = np.concatenate([(T[:, 0] * a + T[:, 1] * b + T[:, 2] * c_) for a, b, c_ in ((.33, .33, .34), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45))])
     d, i = cKDTree(q).query(W, 6); base = np.tile(base, (7, 1))[i]; w_ = 1 / (d + .15) ** 2; base = (base * w_[..., None]).sum(1) / w_.sum(1)[:, None]          # keeps darker parts dark
-    C = base * k[:, None]; damp = np.clip(1 - z / foot, 0, 1)[:, None] * .5 + .3 * np.clip(streak * 1.5 - .3, 0, 1)[:, None]; C = C * (1 - damp * np.array([.22, .06, .2]))
+    C = base * k[:, None] * (1 - .3 * np.clip(1 - z / (foot * .7), 0, 1))[:, None]; damp = np.clip(1 - z / foot, 0, 1)[:, None] * .5 + .3 * np.clip(streak * 1.5 - .3, 0, 1)[:, None]; C = C * (1 - damp * np.array([.22, .06, .2]))
     G = np.asarray(top, float) * (.72 + .4 * np.clip(N[:, 2:3], 0, 1) + .16 * tone[:, None]); C = C + (np.clip(m * 1.6, 0, 1) * .55)[:, None] * (G - C); soft = m[F].mean(1) > .42
     nn = N[F] * smooth + n_[:, None] * (1 - smooth); nn /= np.linalg.norm(nn, axis=2, keepdims=True)
     P.add(mat, W[F][~soft], np.clip(C[F][~soft], 0, 1), nn[~soft])

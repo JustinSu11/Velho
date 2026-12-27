@@ -38,7 +38,7 @@ end
 
 -- where each giant's face is, measured from the middle of its mesh: its eyes and mouth are the only dark parts up there
 local faces: { [string]: Vector3 } = {}
-local RIM = Color3.fromRGB(255, 214, 140) -- the edge of the oil, or it's a dark spot on dark ground
+local RIM = Color3.fromRGB(150, 112, 66) -- the edge of the oil, or it's a dark spot on dark ground
 
 -- triangle files: a count, then points, normals and colors, three corners each
 local function readMesh(name: string): EditableMesh
