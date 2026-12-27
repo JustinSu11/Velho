@@ -66,7 +66,7 @@ local function readMesh(name: string, height: number): EditableMesh
 	local uvs = colors + count * 9
 	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
 	local shy = isShy(name)
-	local low = string.find(name, "^sward") or string.find(name, "^drift") -- grass and fallen leaves take the light of the ground under them
+	local low = string.find(name, "^sward") -- grass takes the light of the ground under it. Fallen leaves would shine like water
 	-- Lamps leave a white glint on oil, and the sun turns some puddles pale. Facing down, they keep their painted color.
 	local flat = name == "ground_oil" or string.find(name, "_water") ~= nil
 	local lift = if name == "ground_oil" then 1.5 else 1 -- without lamp or sun light, oil needs brighter paint
@@ -443,16 +443,16 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 2.6
-L.Ambient = Color3.fromRGB(116, 132, 142)
-L.OutdoorAmbient = Color3.fromRGB(140, 161, 168)
+L.Brightness = 3.3
+L.Ambient = Color3.fromRGB(104, 118, 132)
+L.OutdoorAmbient = Color3.fromRGB(126, 145, 158)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(122, 154, 160) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(130, 157, 168) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
@@ -553,13 +553,13 @@ for _, info in scene.parts do
 			+ CFrame.Angles(0, math.rad(info.yaw), 0)
 				* (face * Vector3.new(info.size[1], info.size[2], info.size[3]))
 		local lamp = anchor(Vector3.new(head.X * 0.72, head.Y - 8, head.Z * 0.72))
-		lamp.CFrame = CFrame.lookAt(lamp.Position, head - Vector3.new(0, if lit then -2 else 8, 0)) -- a face without a chest seems to float
+		lamp.CFrame = CFrame.lookAt(lamp.Position, head - Vector3.new(0, if lit then -2 else 4, 0)) -- a face without a chest seems to float
 		lamp.Name = "Face"
 		fx("SpotLight", {
 			Color = if lit then WARM else PALE,
 			Range = 60,
 			Angle = if lit then 36 else 95,
-			Brightness = if lit then 0.8 else 2.8,
+			Brightness = if lit then 0.8 else 1.7,
 			Face = Enum.NormalId.Front,
 			Shadows = false,
 		}, lamp)
