@@ -558,8 +558,8 @@ for _, info in scene.parts do
 		fx("SpotLight", {
 			Color = if lit then WARM else PALE,
 			Range = 60,
-			Angle = if lit then 36 else 75,
-			Brightness = if lit then 0.8 else 2.4,
+			Angle = if lit then 36 else 95,
+			Brightness = if lit then 0.8 else 2.8,
 			Face = Enum.NormalId.Front,
 			Shadows = false,
 		}, lamp)
@@ -595,7 +595,7 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Color = Color3.fromRGB(150, 190, 255),
 		Range = 58,
 		Angle = 80,
-		Brightness = 8,
+		Brightness = 3,
 	})
 end
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
@@ -608,14 +608,14 @@ for _, e in
 		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
 	}
 do
-	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 13 })
+	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM then 8 else 3 })
 end
 -- the giant you see when you look back from the gate
 aim(
 	Vector3.new(-52, 60, 72),
 	Vector3.new(-84, 50, 112),
 	"Key",
-	{ Color = PALE, Range = 60, Angle = 80, Brightness = 5 }
+	{ Color = PALE, Range = 60, Angle = 80, Brightness = 3 }
 )
 -- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
 for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
@@ -779,7 +779,7 @@ end
 local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.26, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -150), 170, 190, 0.38, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
