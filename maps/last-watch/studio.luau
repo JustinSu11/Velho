@@ -318,7 +318,7 @@ for _, info in scene.parts do
 		p.Color = Color3.new(info.tint, info.tint * 0.95, info.tint) -- less green than the tint above gives
 	end
 	if string.find(info.mesh, "^warden_shy_stone") then
-		p.Color = Color3.new(info.tint * 0.52, info.tint * 0.57, info.tint * 0.6) -- the left giant of the middle view stands back in the haze
+		p.Color = Color3.new(info.tint * 0.72, info.tint * 0.76, info.tint * 0.8) -- the left giant of the middle view stands back in the haze
 	end
 	if string.find(info.mesh, "^warden_broken_stone") then
 		p.Color = Color3.new(info.tint * 0.42, info.tint * 0.42, info.tint * 0.44) -- the sun hits it, and it is the first thing at the left edge
@@ -444,8 +444,8 @@ pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
 L.Brightness = 2.6
-L.Ambient = Color3.fromRGB(80, 98, 112)
-L.OutdoorAmbient = Color3.fromRGB(108, 130, 142)
+L.Ambient = Color3.fromRGB(96, 113, 124)
+L.OutdoorAmbient = Color3.fromRGB(122, 144, 152)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -456,8 +456,8 @@ local HAZE = Color3.fromRGB(122, 154, 160) -- paler and cooler than anything nea
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
-L.FogStart = 70
-L.FogEnd = 460
+L.FogStart = 105
+L.FogEnd = 500
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
@@ -559,7 +559,7 @@ for _, info in scene.parts do
 			Color = if lit then WARM else PALE,
 			Range = 60,
 			Angle = 36,
-			Brightness = if lit then 0.8 else 2,
+			Brightness = if lit then 0.8 else 1.2,
 			Face = Enum.NormalId.Front,
 			Shadows = false,
 		}, lamp)
@@ -597,6 +597,18 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Angle = 80,
 		Brightness = 3.5,
 	})
+end
+-- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
+for _, e in
+	{
+		{ Vector3.new(-92, 66, -128), Vector3.new(-50, 58, -116), WARM },
+		{ Vector3.new(92, 66, -128), Vector3.new(50, 58, -116), WARM },
+		{ Vector3.new(-150, 62, -96), Vector3.new(-122, 50, -66), PALE },
+		{ Vector3.new(-156, 60, -8), Vector3.new(-126, 46, 20), PALE },
+		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
+	}
+do
+	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 5 })
 end
 -- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
 for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
@@ -757,15 +769,16 @@ end
 
 -- Bright air behind what you should look at, so that its outline stands dark and clear against it, and a paler
 -- step between one row of trees and the next. Middle, width, height, how clear, color.
-local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(236, 226, 190)
+local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 218, 158)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.5, GOLD }, -- the last tower and its two giants
-		{ Vector3.new(0, 0, -215), 420, 230, 0.6, COOL }, -- the forest behind them
-		{ Vector3.new(150, 0, -52), 130, 170, 0.62, COOL }, -- the acid tree
-		{ Vector3.new(152, 0, 80), 110, 150, 0.62, COOL }, -- the giant behind the camp
-		{ Vector3.new(-152, 0, 24), 130, 150, 0.62, COOL }, -- the giant without a head
-		{ Vector3.new(-40, 0, 170), 260, 170, 0.62, COOL }, -- the way you came
+		{ Vector3.new(0, 0, -150), 170, 190, 0.3, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
+		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
+		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
+		{ Vector3.new(-152, 0, 24), 130, 150, 0.42, COOL }, -- the giant without a head
+		{ Vector3.new(-156, 0, -84), 120, 150, 0.42, COOL }, -- the giant left of the tower
+		{ Vector3.new(-40, 0, 170), 260, 170, 0.42, COOL }, -- the way you came
 	}
 do
 	local at: Vector3 = g[1]
@@ -776,7 +789,7 @@ do
 		Width1 = g[2],
 		Segments = 20,
 		FaceCamera = true,
-		LightEmission = 0.25,
+		LightEmission = 0.4,
 		LightInfluence = 0,
 		TextureContent = SOFT,
 		TextureMode = Enum.TextureMode.Stretch,

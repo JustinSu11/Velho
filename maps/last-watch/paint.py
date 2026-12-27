@@ -37,8 +37,8 @@ def rough_(C):
 def rock(g):
     """Cliff stone: layers, cracks with a pale lower lip, lichen and dark water marks."""
     lay = noise(g, 7, (9, 1)); e, cell = cells(g, 26, .55, 60); h = .45 + .3 * (lay - .5) + .25 * (noise(g, 26) - .5) + .3 * (cell - .5); f = strokes(g, h, 5200, 44, 11, 6, 16, .07); crack = np.clip(1 - e / 4.5, 0, 1) * (noise(g, 34) > .4)
-    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .24 * crack) + .07 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
-    li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .5
+    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .55 * crack) + .07 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
+    C = rough_(C); li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .5
 def stone(g):
     """Cut stone: chisel marks, chips, stains."""
     h = .5 + .35 * (noise(g, 30) - .5) + .3 * (noise(g, 9) - .5); f = strokes(g, h, 7000, 26, 8, -18, 24, .07); e, _ = cells(g, 9, 1, 90); crack = np.clip(1 - e / 2.6, 0, 1) * (noise(g, 30) > .46); chip, id_ = cells(g, 170, 1, 8); chip = np.clip(chip / 7, 0, 1) * (id_ > .9)
@@ -92,7 +92,7 @@ def ripple(g):
     """Still liquid: faint light lines that cross each other."""
     e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .5 * line, (.97, 1, 1.02)), f * .4 + line * .2
 
-ALL = dict(rock=(rock, 1.5), stone=(stone, 1.6), bark=(bark, 3.), flag=(flag, 1.2), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
+ALL = dict(rock=(rock, 3.4), stone=(stone, 3.6), bark=(bark, 4.), flag=(flag, 2.8), wood=(wood, 2.4), beam=(beam, 2.4), earth=(earth, 3.2), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
 def cutouts(g):
     """Four cut-outs with clear edges: two sprays of leaves, hanging ivy, and a fringe of moss."""
     M = N * 2; im = Image.new("RGBA", (M * 2, M * 2), (150, 172, 146, 0)); d = ImageDraw.Draw(im); f = lambda v, t=(.96, 1, .93): tuple(int(np.clip(v * k, 0, 1) * 255) for k in t) + (255,)
