@@ -243,9 +243,15 @@ local function wash(info: any): Color3
 	if string.find(info.piece, "^stone_") then
 		return Color3.new(0.84, 0.82, 0.78) -- the standing stones: less chalky
 	elseif info.piece == "warden_shy" then
-		return Color3.new(t * 0.72, t * 0.76, t * 0.8) -- the left giant of the middle view stands back in the haze
+		return Color3.new(t * 0.6, t * 0.63, t * 0.66) -- the left giant of the middle view stands back in the haze
 	elseif info.piece == "warden_broken" then
-		return Color3.new(t * 0.5, t * 0.5, t * 0.53) -- the sun hits it, and it is the first thing at the left edge
+		return Color3.new(t * 0.43, t * 0.43, t * 0.45) -- the sun hits it, and it is the first thing at the left edge
+	elseif info.piece == "warden_lit" then
+		return Color3.new(0.72, 0.7, 0.68) -- darker than the gate between them, which stays the brightest
+	elseif info.piece == "warden" then
+		return Color3.new(0.5, 0.5, 0.5) -- its lamp turns it to chalk
+	elseif info.piece == "warden_worn" then
+		return Color3.new(0.52, 0.5, 0.47) -- the cool lamps beside it turn it white
 	end
 	return Color3.new(t, t, t)
 end
@@ -286,14 +292,11 @@ for _, info in scene.parts do
 				and not string.find(info.mesh, "^cliff")
 			then Enum.CollisionFidelity.Hull
 			else Enum.CollisionFidelity.PreciseConvexDecomposition
-		made = AssetService:CreateMeshPartAsync(
-			content,
-			{
-				CollisionFidelity = if (HARD[mat] or isBaked(mat)) and bumped[info.mesh]
-					then shape
-					else Enum.CollisionFidelity.Box,
-			}
-		)
+		made = AssetService:CreateMeshPartAsync(content, {
+			CollisionFidelity = if (HARD[mat] or isBaked(mat)) and bumped[info.mesh]
+				then shape
+				else Enum.CollisionFidelity.Box,
+		})
 		made.Anchored = true
 		made.CanTouch = false
 		made.Color = Color3.new(1, 1, 1)
