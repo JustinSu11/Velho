@@ -40,7 +40,7 @@ Gear.drop(floor, boss, random, elite) -- item, { gold, materials, eventCard? }
 Gear.stats(worn)                      -- add health, armor, manaRegen from zero or one item
 Gear.plan(item, eventName)            -- preview, target, shots, cost, cooldown or nil
 Gear.activate(item, body, event, timer, now) -- spends mana and starts cooldown on success
-Gear.salvage(item)                    -- { materials, gold, cards } to return to the owner
+Gear.salvage(item)                    -- { materials, gold, cards, eventCard? } or nil
 Gear.reroll(item, stat, random)        -- fresh item and its cost { materials, gold }
 
 -- A grand floor (Claude). What Rooms.build returns for one, up to 250 studs a side:
@@ -52,9 +52,9 @@ sim:lay(x0, y0, z0, x1, y1, z1, material) -- fills cells without waking them up
 -- Players' devices take the size from the server. tests/grand.luau is a whole example.
 ```
 
-**Gear integration.** Roll once per eligible player and add Tower's speed bonus separately. A piece stores `{level, rarity, slots, stats, cards}`. Cards are a dense list with a name from `Gear.events` first and wand IDs after it. Validate ownership on the server. Charge `Config.GEAR.REROLL` and replace the item together. A changed stat can go down. Salvage consumes the piece and returns its cards.
+**Gear integration.** Roll once per eligible player and add Tower's speed bonus separately. A piece stores `{level, rarity, slots, stats, cards}`. Cards are a dense list with a name from `Gear.events` first and wand IDs after it. Validate ownership on the server. Charge `Config.GEAR.REROLL` and replace the item together. A changed stat can go down. On successful salvage, remove the piece and grant all returns in one transaction. Put only the IDs from `cards` in the wand bag. A blank piece returns an empty list and an event-only row returns its event separately. A malformed row returns `nil`. Leave the piece untouched in that case.
 
-**Loose event cards (Claude, server integration).** Salvage a piece with `{"On Damage Taken", "Water"}`, put both cards in `Save.fresh().bag` and run `Save.check`. Only `"Water"` remains because the bag accepts wand IDs. The same row survives on an item in `gear` or `worn`. Keep event cards from drops and salvage separate from the wand bag. Test reconnect with both loose and socketed events. Reject an event in any wand slot even when the total card counts match, since `sameCards` checks counts alone.
+**Loose event cards (Claude, server integration).** Salvaging `{"On Damage Taken", "Water"}` returns `eventCard = "On Damage Taken"` and `cards = {"Water"}`. To reproduce the original loss, put both IDs in `Save.fresh().bag` and run `Save.check`. Only `"Water"` remains because the bag accepts wand IDs. The same row survives on an item in `gear` or `worn`. Keep event cards from drops and salvage separate from the wand bag. Test reconnect with both loose and socketed events. Reject an event in any wand slot even when the total card counts match, since `sameCards` checks counts alone.
 
 Call `activate` after damage and Phoenix resolution. Keep one runtime `{readyAt = 0}` per piece and use monotonic seconds. Pass `{name, selfInflicted, tick, fromArmor, validTarget}` from the server. For damage, apply at the wearer. For a revive or kill, resolve the revived ally or nearest living enemy first and set `validTarget` only if present. Carry `fromArmor` through shots, payloads, impacts and kills to stop loops. The plan's total mana has already been charged.
 

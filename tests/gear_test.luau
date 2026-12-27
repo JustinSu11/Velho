@@ -99,7 +99,33 @@ local multiple = Gear.plan(item, hit)
 assert(#multiple.shots == 3 and multiple.shots[3].bounce == 3 and multiple.cost == 48)
 
 local salvage = Gear.salvage(item)
-assert(salvage.materials == 1 and salvage.gold == 0 and #salvage.cards == 6 and salvage.cards ~= item.cards)
+assert(salvage.materials == 1 and salvage.gold == 0 and salvage.eventCard == hit)
+assert(#salvage.cards == 5 and salvage.cards ~= item.cards and item.cards[1] == hit)
+assert(table.concat(salvage.cards, ",") == "Double,Spark,Water,Bounce,Fireball")
+local piece = table.clone(item)
+for _, row in { {}, { revive }, { kill, "Spark", "Spark", "Water" } } do
+	piece.cards = table.clone(row)
+	local payout = assert(Gear.salvage(piece))
+	assert(payout.eventCard == row[1] and #payout.cards == math.max(0, #row - 1))
+	for i, card in payout.cards do
+		assert(card == row[i + 1])
+	end
+	assert(#row == #piece.cards and table.concat(row, ",") == table.concat(piece.cards, ","))
+end
+for _, row in
+	{
+		{ "Water" },
+		{ hit, revive },
+		{ hit, "bogus" },
+		{ hit, false },
+		{ [1] = hit, [3] = "Water" },
+		{ hit, "Water", extra = "Spark" },
+		{ hit, "Water", "Water", "Water", "Water", "Water", "Water" },
+	}
+do
+	piece.cards = row
+	assert(Gear.salvage(piece) == nil and piece.cards == row)
+end
 assert(not pcall(Gear.reroll, item, "slots", rolls(1)))
 for _, stat in { "health", "armor", "manaRegen" } do
 	local updated, cost = Gear.reroll(item, stat, rolls(1))

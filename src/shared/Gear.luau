@@ -81,9 +81,41 @@ function Gear.stats(worn: { Item }): Stats
 	return if worn[1] then table.clone(worn[1].stats) else { health = 0, armor = 0, manaRegen = 0 }
 end
 
-function Gear.salvage(item: Item)
-	-- The server removes the item and returns its socketed cards in the same transaction.
-	return { materials = rules.SALVAGE_MATERIALS, gold = 0, cards = table.clone(item.cards) }
+-- A partial row can be salvaged before it can cast. Reject malformed rows
+-- as a whole so neither a gap nor an unknown ID can silently destroy cards.
+local function wandCards(item: Item): { string }?
+	local rank = table.find(rules.RARITIES, item.rarity)
+	if not rank or item.slots ~= slots(item.level, rank) or type(item.cards) ~= "table" then
+		return nil
+	end
+	local count = 0
+	for i in item.cards do
+		if type(i) ~= "number" or i % 1 ~= 0 or i < 1 or i > item.slots then
+			return nil
+		end
+		count += 1
+	end
+	if count > 0 and not table.find(events, item.cards[1]) then
+		return nil
+	end
+	local cards: { string } = {}
+	for i = 2, count do
+		local card = item.cards[i]
+		if not table.find(Wand.Order, card) then
+			return nil
+		end
+		cards[#cards + 1] = card
+	end
+	return cards
+end
+
+type Salvage = { materials: number, gold: number, cards: { string }, eventCard: string? }
+function Gear.salvage(item: Item): Salvage?
+	local cards = wandCards(item)
+	if not cards then
+		return nil
+	end
+	return { materials = rules.SALVAGE_MATERIALS, gold = 0, cards = cards, eventCard = item.cards[1] }
 end
 
 function Gear.reroll(item: Item, stat: Stat, random: Random)
@@ -123,24 +155,10 @@ type Plan = {
 	fromArmor: boolean,
 }
 function Gear.plan(item: Item, event: string): Plan?
-	local rank = table.find(rules.RARITIES, item.rarity)
+	local cards = wandCards(item)
 	local target = targets[event]
-	if
-		not rank
-		or not target
-		or item.cards[1] ~= event
-		or item.slots ~= slots(item.level, rank)
-		or #item.cards > item.slots
-	then
+	if not cards or not target or item.cards[1] ~= event then
 		return nil
-	end
-	local cards: { string } = {}
-	for i = 2, #item.cards do
-		local card = item.cards[i]
-		if not table.find(Wand.Order, card) then
-			return nil
-		end
-		cards[#cards + 1] = card
 	end
 	local wand = Wand.new(#cards, cards)
 	local shots: { Shot } = {}
