@@ -86,7 +86,8 @@ def tube(P, mat, color, path, radius, sides=8, rough=.1, cap=None, **k):
     for A, B in zip(rings, rings[1:]):
         for s in range(sides):
             t = (s + 1) % sides; T += [[A[s], A[t], B[t]], [A[s], B[t], B[s]]]
-    T = np.array(T); P.add(mat, T, paint(T, color, **k))
+    T = np.array(T); mid = np.array([[c, c, d, c, d, d] for c, d in zip(path, path[1:]) for _ in range(sides)]).reshape(-1, 3, 3)
+    P.add(mat, T, paint(T, color, **k), unit(T - mid) if mat in ("bark", "root") else None)       # round, not a stack of flat strips
     for ring, flip in ((rings[0], 1), (rings[-1], 0)):
         c = ring.mean(0); E = np.array([[ring[s], ring[(s + 1) % sides], c][::-1 if flip else 1] for s in range(sides)])
         P.add(mat if cap is None else cap[0], E, paint(E, color if cap is None else cap[1], low=1))
@@ -112,10 +113,11 @@ def ico(level):
     return T
 
 CELL = {"spray": (0, 0), "sprig": (.5, 0), "strand": (0, .5), "fringe": (.5, .5)}      # where each cut-out sits in out/card.rgba
+CELL |= {f"blades{i}": (i % 2 * .5, i // 2 * .5) for i in range(4)}                         # and in out/blade.rgba
 def card(P, cell, corner, right, down, colors, N):
     """A flat cut-out with see-through edges. corner: its top left. colors: top and bottom. Seen from both sides."""
     u, v = CELL[cell]; e = .004; q = [corner, corner + down, corner + down + right, corner + right]; w = [(u + e, v + e), (u + e, v + .5 - e), (u + .5 - e, v + .5 - e), (u + .5 - e, v + e)]; c = [np.clip(np.r_[k, z], 0, 1) for k, z in zip((colors[0], colors[1], colors[1], colors[0]), w)]
-    P.g.setdefault("card", []).append((np.array([[q[i] for i in t] for t in ((0, 1, 2), (0, 2, 3))]), np.broadcast_to(np.asarray(N, float), (2, 3, 3)).copy(), np.array([[c[i] for i in t] for t in ((0, 1, 2), (0, 2, 3))])))
+    P.g.setdefault("blade" if cell[:5] == "blade" else "card", []).append((np.array([[q[i] for i in t] for t in ((0, 1, 2), (0, 2, 3))]), np.broadcast_to(np.asarray(N, float), (2, 3, 3)).copy(), np.array([[c[i] for i in t] for t in ((0, 1, 2), (0, 2, 3))])))
 
 def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
     """A leaf cloud: a lumpy flat-bottomed body with loose leaves standing off it.

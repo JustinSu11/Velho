@@ -29,15 +29,13 @@ end
 -- face it. DoubleSided would flip those normals on the back, so such cards get a real back side instead.
 -- Green bushes keep the sun: they stand low and look good in it.
 local function isShy(name: string): boolean
-	if string.find(name, "_card") then
+	if string.find(name, "_card") or string.find(name, "_blade") then
 		return name ~= "bush_card"
 	end
 	return string.find(name, "_leaf") ~= nil
 		and (string.find(name, "tree") or string.find(name, "^pine") or string.find(name, "^giant")) ~= nil
 end
 
--- where each giant's face is, measured from the middle of its mesh: its eyes and mouth are the only dark parts up there
-local faces: { [string]: Vector3 } = {}
 local RIM = Color3.fromRGB(150, 112, 66) -- the edge of the oil, or it's a dark spot on dark ground
 
 -- how much of its painted color a corner keeps, by its height in the world, or nil where paint stays as it is
@@ -47,13 +45,7 @@ local function toner(name: string): ((number) -> Color3)?
 			return foot:Lerp(top, math.clamp((y - low) / (high - low), 0, 1))
 		end
 	end
-	if string.find(name, "^stone_%a_stone") then -- the standing stones: less chalky, and earth has crept up their feet
-		return between(-0.5, 5, Color3.new(0.8, 0.68, 0.54), Color3.new(0.85, 0.85, 0.83))
-	elseif string.find(name, "^warden_lit_stone") then -- they fall dark below their bowls, so the gate stays the brightest
-		return between(20, 50, Color3.new(0.5, 0.52, 0.56), Color3.new(1, 1, 1))
-	elseif string.find(name, "^warden.*_stone") then
-		return between(12, 34, Color3.new(0.84, 0.74, 0.62), Color3.new(0.85, 0.85, 0.85))
-	elseif string.find(name, "^drift") then -- fallen leaves get only the bluish shade, which turns them black and green
+	if string.find(name, "^drift") then -- fallen leaves get only the bluish shade, which turns them black and green
 		return between(0, 1, Color3.new(1.6, 1.15, 0.6), Color3.new(1.6, 1.15, 0.6))
 	end
 	return nil
@@ -80,22 +72,9 @@ local function readMesh(name: string, height: number): EditableMesh
 	local function vec(at: number): Vector3
 		return Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 	end
-	local least, high = Vector3.one * math.huge, -Vector3.one * math.huge
-	local dark: { Vector3 } = {}
-	local giant = string.find(name, "^warden.*_stone_1$") ~= nil
 	local oil: { { number } } = {}
 	local shared: { [string]: number } = {} -- how many triangles use an edge: at the rim it's one
 	for t = 0, count - 1 do
-		if giant then
-			local p, sum = vec(4 + t * 36), 0
-			least, high = least:Min(p), high:Max(p)
-			for i = colors + t * 9, colors + t * 9 + 8 do
-				sum += buffer.readu8(b, i)
-			end
-			if sum < 60 * 9 then
-				table.insert(dark, p)
-			end
-		end
 		local v: { number }, n: { number }, c: { number } = {}, {}, {}
 		for k = 0, 2 do
 			local i = t * 3 + k
@@ -115,6 +94,9 @@ local function readMesh(name: string, height: number): EditableMesh
 				ways[w] = mesh:AddNormal(way)
 			end
 			local worn = Color3.new(1, 1, 1)
+			if string.find(name, "_baked_") then
+				s = "\255\255\255" -- its picture has the color
+			end
 			if tone then
 				local y = math.round((p.Y + height) / 2) * 2 -- in steps, or every corner needs a color of its own
 				worn = tone(y)
@@ -184,16 +166,6 @@ local function readMesh(name: string, height: number): EditableMesh
 			mesh:SetFaceColors(f[1], c)
 		end
 	end
-	local sum, n = Vector3.zero, 0
-	for _, p in dark do
-		if p.Y > high.Y - (high.Y - least.Y) * 0.25 then
-			sum += p
-			n += 1
-		end
-	end
-	if n > 0 then
-		faces[name] = (sum / n - (least + high) / 2) / (high - least) -- as a share of the mesh's size
-	end
 	return mesh
 end
 
@@ -250,6 +222,34 @@ for mat, skin in scene.skins do
 	v.Parent = MaterialService
 end
 
+-- Stones with a picture of their own (bake.py): color and bumps together, so nothing jumps between two triangles.
+local skins: { [string]: SurfaceAppearance } = {}
+local function baked(mat: string): SurfaceAppearance
+	if not skins[mat] then
+		local s: any = Instance.new("SurfaceAppearance")
+		s.ColorMapContent = image(mat)
+		s.NormalMapContent = image(mat .. "_n")
+		s.RoughnessMapContent = image("rough")
+		skins[mat] = s
+	end
+	return skins[mat]:Clone()
+end
+local function isBaked(mat: string): boolean
+	return string.find(mat, "^baked_") ~= nil
+end
+-- how bright each kind stands in its place
+local function wash(info: any): Color3
+	local t = info.tint
+	if string.find(info.piece, "^stone_") then
+		return Color3.new(0.84, 0.82, 0.78) -- the standing stones: less chalky
+	elseif info.piece == "warden_shy" then
+		return Color3.new(t * 0.72, t * 0.76, t * 0.8) -- the left giant of the middle view stands back in the haze
+	elseif info.piece == "warden_broken" then
+		return Color3.new(t * 0.5, t * 0.5, t * 0.53) -- the sun hits it, and it is the first thing at the left edge
+	end
+	return Color3.new(t, t, t)
+end
+
 local HARD = { stone = true, rock = true, wood = true, beam = true, bark = true }
 -- the glowing colors, held back so that they don't burn out to white or yellow
 local DIM: { [string]: Color3 } = {
@@ -282,12 +282,17 @@ for _, info in scene.parts do
 		assert(ok == Enum.CreateContentResult.Success, "content: " .. info.mesh)
 		editable:Destroy()
 		-- a hull fills hollows, and a cliff's hollow holds the arrival
-		local shape = if mat == "rock" and not string.find(info.mesh, "^cliff")
+		local shape = if (mat == "rock" or string.find(info.mesh, "^boulder"))
+				and not string.find(info.mesh, "^cliff")
 			then Enum.CollisionFidelity.Hull
 			else Enum.CollisionFidelity.PreciseConvexDecomposition
 		made = AssetService:CreateMeshPartAsync(
 			content,
-			{ CollisionFidelity = if HARD[mat] and bumped[info.mesh] then shape else Enum.CollisionFidelity.Box }
+			{
+				CollisionFidelity = if (HARD[mat] or isBaked(mat)) and bumped[info.mesh]
+					then shape
+					else Enum.CollisionFidelity.Box,
+			}
 		)
 		made.Anchored = true
 		made.CanTouch = false
@@ -304,10 +309,13 @@ for _, info in scene.parts do
 			or mat == "damp"
 			or info.piece == "ground"
 		)
-		if mat == "card" then
+		if isBaked(mat) then
+			baked(mat).Parent = made
+		end
+		if mat == "card" or mat == "blade" then
 			made.DoubleSided = not isShy(info.mesh)
 			-- A SurfaceAppearance ignores the painted colors, so this is a plain texture.
-			made.TextureContent = image("card", SHADE)
+			made.TextureContent = image(mat, SHADE)
 			made.Transparency = 0.02 -- at 0 the clear parts of the picture turn into solid boxes
 		end
 		first[info.mesh] = made
@@ -316,19 +324,14 @@ for _, info in scene.parts do
 	local p = made:Clone()
 	p.Name = info.mesh
 	p.Color = DIM[mat] or Color3.new(info.tint, 0.5 + info.tint / 2, info.tint)
-	if string.find(info.mesh, "^warden") and mat == "stone" and not string.find(info.mesh, "_lit") then
-		p.Color = Color3.new(info.tint, info.tint * 0.95, info.tint) -- less green than the tint above gives
-	end
-	if string.find(info.mesh, "^warden_shy_stone") then
-		p.Color = Color3.new(info.tint * 0.72, info.tint * 0.76, info.tint * 0.8) -- the left giant of the middle view stands back in the haze
-	end
-	if string.find(info.mesh, "^warden_broken_stone") then
-		p.Color = Color3.new(info.tint * 0.42, info.tint * 0.42, info.tint * 0.44) -- the sun hits it, and it is the first thing at the left edge
+	local own = p:FindFirstChildOfClass("SurfaceAppearance")
+	if own then
+		own.Color = wash(info)
 	end
 	if info.mesh == "wall_c_stone" and info.pos[1] > 0 then
 		p.Color = Color3.new(0.5, 0.5, 0.52) -- sun and campfire both reach this wall
 	end
-	p.CanCollide = info.solid and HARD[mat] == true
+	p.CanCollide = info.solid and (HARD[mat] == true or isBaked(mat))
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
@@ -548,12 +551,9 @@ for _, l in scene.lights do
 end
 -- a lamp from below the chin's height lights each giant's face, not its body
 for _, info in scene.parts do
-	local face = faces[info.mesh]
-	if face then
+	if string.find(info.mesh, "_baked_hood") and info.piece ~= "warden_head" then
 		local lit = string.find(info.mesh, "_lit") ~= nil
 		local head = Vector3.new(info.pos[1], info.pos[2], info.pos[3])
-			+ CFrame.Angles(0, math.rad(info.yaw), 0)
-				* (face * Vector3.new(info.size[1], info.size[2], info.size[3]))
 		local lamp = anchor(Vector3.new(head.X * 0.72, head.Y - 8, head.Z * 0.72))
 		lamp.CFrame = CFrame.lookAt(lamp.Position, head - Vector3.new(0, if lit then -2 else 4, 0)) -- a face without a chest seems to float
 		lamp.Name = "Face"

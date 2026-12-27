@@ -41,12 +41,12 @@ def rock(g):
     C = rough_(C); li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .5
 def stone(g):
     """Cut stone: chisel marks, chips, stains."""
-    h = .5 + .35 * (noise(g, 30) - .5) + .3 * (noise(g, 9) - .5); f = strokes(g, h, 7000, 26, 8, -18, 24, .07); e, _ = cells(g, 9, 1, 90); crack = np.clip(1 - e / 2.6, 0, 1) * (noise(g, 30) > .46); chip, id_ = cells(g, 170, 1, 8); chip = np.clip(chip / 7, 0, 1) * (id_ > .9)
+    h = .5 + .35 * (noise(g, 30) - .5) + .3 * (noise(g, 9) - .5); f = strokes(g, h, 7000, 26, 8, -18, 24, .07); e, _ = cells(g, 9, 1, 90); crack = np.clip(1 - e / 1.7, 0, 1) * np.clip(noise(g, 30) * 6 - 2.9, 0, 1); chip, id_ = cells(g, 170, 1, 8); chip = np.clip(chip / 7, 0, 1) * (id_ > .9)
     v = .56 + .52 * f; v = v * (1 - .6 * crack) * (1 - .13 * chip) + .16 * np.clip(shift(crack, 2, 4) - crack, 0, 1) + .14 * np.clip(shift(chip, 0, 4) - chip, 0, 1); C = tint(v, (1.01, 1, .97)); run = np.clip(noise(g, 6, (1, 12)) * 2.5 - 1.5, 0, 1); C = mix(C, C * [.7, .74, .66], run * .7)
     C = mix(C, tint(.62 + .4 * f, (.9, 1.02, .84)), np.clip(noise(g, 18) * 3 - 1.8, 0, 1) * .75); C = mix(C, tint(.8 + .3 * f, (1, 1.03, .88)), np.clip((noise(g, 3) * .6 + noise(g, 22) * .75 - .78) * 9, 0, 1) * .75); return rough_(C), f * .6 - crack * .8 - chip * .5
 def flag(g):
     """Paving that people walked on for ages: soft hollows, scratches, grit, hardly a crack."""
-    f = strokes(g, .5 + .5 * (noise(g, 34) - .5) + .22 * (noise(g, 6) - .5), 8000, 20, 9, 10, 70, .07); pit = np.clip(noise(g, 2.2) * 5 - 3.5, 0, 1); e, id_ = cells(g, 13, 1, 120); crack = np.clip(1 - e / 3, 0, 1) * (noise(g, 46) > .5); v = (.6 + .46 * f) * (1 - .3 * pit) * (1 - .55 * crack)
+    f = strokes(g, .5 + .5 * (noise(g, 34) - .5) + .22 * (noise(g, 6) - .5), 8000, 20, 9, 10, 70, .07); pit = np.clip(noise(g, 2.2) * 5 - 3.5, 0, 1); e, id_ = cells(g, 13, 1, 120); crack = np.clip(1 - e / 1.5, 0, 1) * np.clip(noise(g, 40) * 6 - 3.3, 0, 1); v = (.6 + .46 * f) * (1 - .3 * pit) * (1 - .4 * crack)
     C = tint(v, (1.02, 1, .96)); C = mix(C, C * [.72, .8, .68], np.clip(noise(g, 28) * 3.2 - 1.6, 0, 1) * .9); C = mix(C, tint(.74 + .3 * f, (.98, 1.03, .86)), np.clip((noise(g, 3) * .6 + noise(g, 18) * .7 - .78) * 9, 0, 1) * .6); return rough_(C), f * .5 - pit * .4 - crack * .7
 def bark(g):
     """Deep grooves that run up the trunk, plates between them, moss on some."""
@@ -90,7 +90,7 @@ def beam(g):
 
 def ripple(g):
     """Still liquid: faint light lines that cross each other."""
-    e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .5 * line, (.97, 1, 1.02)), f * .4 + line * .2
+    e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .12 * line, (.97, 1, 1.02)), f * .4 + line * .06
 
 ALL = dict(rock=(rock, 3.4), stone=(stone, 3.6), bark=(bark, 4.), flag=(flag, 2.8), wood=(wood, 2.4), beam=(beam, 2.4), earth=(earth, 3.2), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
 def cutouts(g):
@@ -113,6 +113,21 @@ def cutouts(g):
         i = g.integers(4, len(drop) - 4); y = (g.random() ** 1.3) * drop[i] * min(1, i / 14, (len(drop) - i) / 14); x = M + i * 6 + g.normal() * 5; L = g.uniform(34, 84); w = g.uniform(5, 11); lean = g.normal() * 9; d.polygon([(x - w, M + y + 4), (x + w, M + y + 4), (x + lean, M + y + L)], fill=f(.92 - .42 * y / (M * .7) + g.normal() * .09, [(.96, 1, .9), (1.03, 1, .8)][k % 2]))
     a = np.asarray(im.resize((M, M), Image.LANCZOS)) / 255.; a = np.asarray(im.convert("RGBa").resize((M, M), Image.BOX).convert("RGBA")) / 255.; rgb_ = np.where(a[..., 3:] > .02, a[..., :3], np.array([.6, .68, .58])); return np.concatenate([rgb_, a[..., 3:]], -1)
 
+def blades(g):
+    """Four tufts of grass, roots at the top edge: bent blades of mixed height, some broken over, some with seeds."""
+    M = N * 2; im = Image.new("RGBA", (M * 2, M * 2), (150, 172, 146, 0)); d = ImageDraw.Draw(im)
+    for c in range(4):
+        ox, oy = c % 2 * M, c // 2 * M; n = [34, 26, 40, 22][c]
+        for k in range(n):
+            t = k / n; h = M * (.93 - .55 * t) * g.uniform(.6, 1); x = M * (.5 + g.normal() * .13); lean = np.clip(g.normal() * .17 + (x / M - .5) * .75, -.42, .42) * M; w = M * g.uniform(.011, .021); bend = g.uniform(1.6, 2.8); s = np.linspace(0, 1, 13); drop = g.uniform(0, .22) if g.random() < .5 else 0
+            X = np.clip(x + lean * s ** bend, M * .02, M * .98); Y = h * (s - drop * s ** 4); W = w * (1 - s) ** .7 * (1 + .5 * s) + 1; v = .5 + .42 * t + g.normal() * .05; q = [(1, 1, .84), (.92, 1, .92), (1.08, 1, .74)][g.integers(3)]
+            for i in range(12):
+                z = v * (.62 + .5 * s[i]); L = [(ox + X[i] - W[i], oy + Y[i]), (ox + X[i + 1] - W[i + 1], oy + Y[i + 1]), (ox + X[i + 1], oy + Y[i + 1]), (ox + X[i], oy + Y[i])]; R = [(ox + X[i], oy + Y[i]), (ox + X[i + 1], oy + Y[i + 1]), (ox + X[i + 1] + W[i + 1], oy + Y[i + 1]), (ox + X[i] + W[i], oy + Y[i])]
+                for a, m in ((L, 1.1), (R, .84)): d.polygon(a, fill=tuple(int(np.clip(z * m * e, 0, 1) * 255) for e in q) + (255,))
+            if k % 9 == 4:
+                for j in range(9): i = 8 + j % 4; e = M * .012; a, b = ox + X[i] + g.normal() * e, oy + Y[i] + g.normal() * e; d.ellipse([a - e * .6, b - e, a + e * .6, b + e], fill=(214, 200, 150, 255))
+    a = np.asarray(im.convert("RGBa").resize((M, M), Image.BOX).convert("RGBA")) / 255.; return np.concatenate([np.where(a[..., 3:] > .02, a[..., :3], np.array([.6, .68, .52])), a[..., 3:]], -1)
+
 def write(out="out"):
     os.makedirs(out, exist_ok=True); sheet = Image.new("RGB", (N * 5, N * 4))
     for i, (name, (f, deep)) in enumerate(ALL.items()):
@@ -121,8 +136,8 @@ def write(out="out"):
         for tag, a in (("", C), ("_n", n)):
             with open(f"{out}/{name}{tag}.rgba", "wb") as o: o.write(np.uint32([N, N]).tobytes()); o.write(np.uint8(np.concatenate([a, np.ones((N, N, 1))], -1) * 255).tobytes())
         sheet.paste(Image.fromarray(np.uint8(C * 255)), (N * (i % 5), N * (i // 5))); sheet.paste(Image.fromarray(np.uint8(n * 255)), (N * (i % 5), N * (i // 5 + 2)))
-    c = cutouts(np.random.default_rng(5))
-    with open(f"{out}/card.rgba", "wb") as o: o.write(np.uint32(c.shape[1::-1]).tobytes()); o.write(np.uint8(np.clip(c, 0, 1) * 255).tobytes())
+    for name, c in (("card", cutouts(np.random.default_rng(5))), ("blade", blades(np.random.default_rng(6)))):
+        with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32(c.shape[1::-1]).tobytes()); o.write(np.uint8(np.clip(c, 0, 1) * 255).tobytes())
     for name, v in (("rough", 242), ("wet", 120)):
         with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32([8, 8]).tobytes()); o.write(np.full((8, 8, 4), [v, v, v, 255], np.uint8).tobytes())
     return sheet
