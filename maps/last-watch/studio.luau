@@ -545,7 +545,7 @@ for _, l in scene.lights do
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
 	elseif l.range == 14 then -- the lanterns along the way
-		strong *= 2.2
+		strong *= 1.5
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
@@ -578,7 +578,7 @@ for _, info in scene.parts do
 			Color = WARM,
 			Range = 20,
 			Angle = 110,
-			Brightness = 14,
+			Brightness = 7,
 			Face = Enum.NormalId.Bottom,
 			Shadows = false,
 		}, lamp)
