@@ -15,5 +15,5 @@ The wardens are scenery. They never move.
 - `studio.luau`: builds `out/` in an empty Studio place. First run `python3 serve.py out`. Nothing is uploaded.
 - `views.json`: the camera spots for screenshots. `look.py`: a quick check picture in Blender.
 
-Needs numpy, scipy, pillow, scikit-image and fast-simplification. Enemies are never models in the map, only points in `EnemySpawns`.
+Needs numpy, scipy, pillow, scikit-image and fast-simplification. Without the last two it uses the finished stones in `carved/`. Enemies are never models in the map, only points in `EnemySpawns`.
 The rules it follows: https://claude.ai/artifact/9NtS2Ep4CqApwqsWRpE7ZT
