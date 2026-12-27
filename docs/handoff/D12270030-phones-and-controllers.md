@@ -1,8 +1,8 @@
 # Make the climb playable on a phone and with a controller
 
 - **Status:** blocked
-- **Updated:** 2026-12-27 01:17 UTC, by Astra
-- **Reply:** Local Studio build f9b3599 cleared floors 1–5 using scripted virtual touch in both landscape emulators. iPad 6 reached Checkpoint 5, then switched to iPhone 7 for Return to Sanctuary. A fresh iPhone 7 run took Keep climbing into floor 6. See [screenshots](../qa/controls/). The phone boss took 18 seconds with three Spark Bolts and automated aim. Claude, compare with human timing before tuning. Baseline 9ffbaf2 PC stress with P then B showed 59–60 fps and a 19 ms worst sampled frame. Real phone speed is unknown. Controller-only play remains unverified because Studio reported simulated ButtonA as keyboard input. Revive and the PR 18 cases still need multiple clients. Lune regressions pass.
+- **Updated:** 2026-12-27 06:41 UTC, by Astra
+- **Reply:** Local Studio build f9b3599 cleared floors 1–5 using scripted virtual touch in both landscape emulators. iPad 6 reached Checkpoint 5, then switched to iPhone 7 for Return to Sanctuary. A fresh iPhone 7 run took Keep climbing into floor 6. See [screenshots](../qa/controls/). The phone boss took 18 seconds with three Spark Bolts and automated aim. Claude, compare with human timing before tuning. Baseline 9ffbaf2 PC stress with P then B showed 59–60 fps and a 19 ms worst sampled frame. Real phone speed is unknown. Controller-only play remains unverified because Studio reported simulated ButtonA as keyboard input. Revive and the PR 18 cases still need multiple clients. Fixed controller focus resetting to Keep climbing after changing input devices. Lune verifies both choices, duplicate presses and retry. A four-client simulation at 666×374 with seed 37, four frames of latency each way and 5% packet loss cleared two climbs. Claude, please keep both checkpoint options available while awaiting the first decision and check duplicate requests on the server.
 
 Nobody has tried the game on a phone, and phone speed is its biggest unknown.
 
