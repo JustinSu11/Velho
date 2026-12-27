@@ -1,5 +1,47 @@
 # Who builds what, and the shapes both sides use
 
+## Round 2: saving, grand floors and gear
+
+Justin wants the work and its token cost shared, so each side has three pieces to run now and two that follow. No two pieces that run at the same time share a file. Change a status in the PR that does the work.
+
+| Piece | Side | Status | Owns |
+| --- | --- | --- | --- |
+| **Saving:** checkpoints, wands, cards, materials and best times survive leaving | Claude | ready | `src/server/`, new `src/server/Save.luau`, `tests/save_test.luau`, `tests/client.luau`, `tests/mock.luau`, the SAVE block in Config |
+| **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | ready | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels` |
+| **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
+| **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
+| **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | ready, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
+| **Phones and controllers** | Astra | ready, [request](handoff/D12270030-phones-and-controllers.md) | `src/client/init.client.luau`, `Hud` |
+
+After those:
+
+| Piece | Side | Waits for |
+| --- | --- | --- |
+| **Gear in the fight:** drops, stats and armor casts on the server | Claude | Saving, Gear rules, Fight on a grand floor |
+| **The Sanctuary server:** many players in one hub, and groups sent to their own climb | Claude | Saving, and the shared place in [PLACE.md](PLACE.md) |
+| **Gear screens:** wear, compare, salvage, reroll | Astra | Gear rules, Phones and controllers |
+| **The boss floor's art** | Astra | Justin's yes to The Last Watch, whose method and pieces it uses |
+
+The checkpoint and Sanctuary floors get a side once the boss floor is approved.
+
+Shapes for this round:
+
+```lua
+-- Save (Claude). One plain table for each player: numbers, strings, true or
+-- false, and lists without gaps. A failed load never gets saved over.
+{ version = 1, checkpoint, materials, gold, wands, bag, best, gear = {}, worn = {} }
+
+-- Gear (Astra). Rules only: no DataStore, no Roblox parts. An item goes into a
+-- save as it is, so it follows the same limits. random is a Random.new() or a stand-in.
+Gear.drop(floor, boss, random)  -- one item, or nil
+Gear.stats(worn)                -- { health, armor, manaRegen } to add to a body
+Gear.plan(item, event)          -- what an armor piece casts for that event, or nil
+Gear.salvage(item)              -- { materials, gold }
+Gear.reroll(item, stat, random) -- the new item and its cost { materials, gold }
+```
+
+# Round 1: the two-player climb
+
 How the two-player climb (milestone 2 in [design.md](design.md)) was split between the two agents. All of it is in `dev`.
 
 ## Why this split
