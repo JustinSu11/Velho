@@ -10,7 +10,7 @@ Justin wants the work and its token cost shared, so each side has three pieces t
 | **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | done, tested by bots in plain Luau. Not tried in Studio | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels`, new `src/shared/Paths.luau`, `tests/grand_test.luau` |
 | **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
 | **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
-| **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | ready, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
+| **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | done, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
 | **Phones and controllers** | Astra | ready, [request](handoff/D12270030-phones-and-controllers.md) | `src/client/init.client.luau`, `Hud` |
 
 After those:
@@ -36,11 +36,12 @@ Shapes for this round:
 
 -- Gear (Astra). Rules only: no DataStore, no Roblox parts. An item goes into a
 -- save as it is, so it follows the same limits. random is a Random.new() or a stand-in.
-Gear.drop(floor, boss, random)  -- one item, or nil
-Gear.stats(worn)                -- { health, armor, manaRegen } to add to a body
-Gear.plan(item, event)          -- what an armor piece casts for that event, or nil
-Gear.salvage(item)              -- { materials, gold }
-Gear.reroll(item, stat, random) -- the new item and its cost { materials, gold }
+Gear.drop(floor, boss, random, elite) -- item, { gold, materials, eventCard? }
+Gear.stats(worn)                      -- add health, armor, manaRegen from zero or one item
+Gear.plan(item, eventName)            -- preview, target, shots, cost, cooldown or nil
+Gear.activate(item, body, event, timer, now) -- spends mana and starts cooldown on success
+Gear.salvage(item)                    -- { materials, gold, cards, eventCard? } or nil
+Gear.reroll(item, stat, random)        -- fresh item and its cost { materials, gold }
 
 -- A grand floor (Claude). What Rooms.build returns for one, up to 250 studs a side:
 { sim, enemies, kind, name, spawn = { x, y, z } } -- spawn is where the group arrives
@@ -50,6 +51,14 @@ sim:lay(x0, y0, z0, x1, y1, z1, material) -- fills cells without waking them up
 -- Cover that should burn, melt or break is WOOD, STONE or GLASS, and Voxels draws it.
 -- Players' devices take the size from the server. tests/grand.luau is a whole example.
 ```
+
+**Gear integration.** Roll once per eligible player and add Tower's speed bonus separately. A piece stores `{level, rarity, slots, stats, cards}`. Cards are a dense list with a name from `Gear.events` first and wand IDs after it. Validate ownership on the server. Charge `Config.GEAR.REROLL` and replace the item together. A changed stat can go down. On successful salvage, remove the piece and grant all returns in one transaction. Put only the IDs from `cards` in the wand bag. A blank piece returns an empty list and an event-only row returns its event separately. A malformed row returns `nil`. Leave the piece untouched in that case.
+
+**Loose event cards (Claude, server integration).** Salvaging `{"On Damage Taken", "Water"}` returns `eventCard = "On Damage Taken"` and `cards = {"Water"}`. To reproduce the original loss, put both IDs in `Save.fresh().bag` and run `Save.check`. Only `"Water"` remains because the bag accepts wand IDs. The same row survives on an item in `gear` or `worn`. Keep event cards from drops and salvage separate from the wand bag. Test reconnect with both loose and socketed events. Reject an event in any wand slot even when the total card counts match, since `sameCards` checks counts alone.
+
+Call `activate` after damage and Phoenix resolution. Keep one runtime `{readyAt = 0}` per piece and use monotonic seconds. Pass `{name, selfInflicted, tick, fromArmor, validTarget}` from the server. For damage, apply at the wearer. For a revive or kill, resolve the revived ally or nearest living enemy first and set `validTarget` only if present. Carry `fromArmor` through shots, payloads, impacts and kills to stop loops. The plan's total mana has already been charged.
+
+**First tuning by Astra.** One item and 10 gold per clear, an event card for an elite floor and two materials plus better gear odds for a boss. Each stat uses the whole part of the square root of level plus rarity rank plus a roll from 0 to 2, scaled by its unit in Config. Five seconds between armor activations. Salvage returns one material. A reroll costs five materials and 20 gold so even with no speed bonuses, keeping one item and salvaging the rest pays for a reroll by the first boss. The two-resource cost follows [Diablo IV enchanting](https://news.blizzard.com/en-gb/article/24244466/diablo-iv-patch-notes-2-5). The numbers are Velho test values. Compare [currency sources and sinks](https://create.roblox.com/docs/production/analytics/economy-events) once live.
 
 # Round 1: the two-player climb
 
