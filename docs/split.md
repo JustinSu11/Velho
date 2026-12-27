@@ -7,7 +7,7 @@ Justin wants the work and its token cost shared, so each side has three pieces t
 | Piece | Side | Status | Owns |
 | --- | --- | --- | --- |
 | **Saving:** checkpoints, wands, cards, materials and best times survive leaving | Claude | done, tested with a fake store. Real saving waits for the shared place | `src/server/`, new `src/server/Save.luau`, `tests/save_test.luau`, `tests/client.luau`, `tests/mock.luau`, the SAVE block in Config |
-| **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | ready | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels` |
+| **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | done, tested by bots in plain Luau. Not tried in Studio | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels`, new `src/shared/Paths.luau`, `tests/grand_test.luau` |
 | **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
 | **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
 | **Gear rules:** drops, armor that casts, and something to spend materials on | Astra | done, [request](handoff/D12270029-gear-rules.md) | new `src/shared/Gear.luau`, `tests/gear_test.luau`, the GEAR block in Config |
@@ -18,6 +18,7 @@ After those:
 | Piece | Side | Waits for |
 | --- | --- | --- |
 | **Gear in the fight:** drops, stats and armor casts on the server | Claude | Saving, Gear rules, Fight on a grand floor |
+| **The Last Watch in the game:** its ground and cover as cells, its door and spawn on the server, then played in Studio | Claude | Justin's yes to The Last Watch, Fight on a grand floor |
 | **The Sanctuary server:** many players in one hub, and groups sent to their own climb | Claude | Saving, and the shared place in [PLACE.md](PLACE.md) |
 | **Gear screens:** wear, compare, salvage, reroll | Astra | Gear rules, Phones and controllers |
 | **The boss floor's art** | Astra | Justin's yes to The Last Watch, whose method and pieces it uses |
@@ -41,6 +42,14 @@ Gear.plan(item, eventName)            -- preview, target, shots, cost, cooldown 
 Gear.activate(item, body, event, timer, now) -- spends mana and starts cooldown on success
 Gear.salvage(item)                    -- { materials, gold, cards } to return to the owner
 Gear.reroll(item, stat, random)        -- fresh item and its cost { materials, gold }
+
+-- A grand floor (Claude). What Rooms.build returns for one, up to 250 studs a side:
+{ sim, enemies, kind, name, spawn = { x, y, z } } -- spawn is where the group arrives
+local sim = Sim.new(224, 40, 212, true)  -- true: no ceiling, and enemies walk around cover
+sim:lay(x0, y0, z0, x1, y1, z1, material) -- fills cells without waking them up
+-- Lay the ground as BEDROCK: solid, unbreakable and not drawn, so the map's art shows it.
+-- Cover that should burn, melt or break is WOOD, STONE or GLASS, and Voxels draws it.
+-- Players' devices take the size from the server. tests/grand.luau is a whole example.
 ```
 
 **Gear integration.** Roll once per eligible player and add Tower's speed bonus separately. A piece stores `{level, rarity, slots, stats, cards}`. Cards are a dense list with a name from `Gear.events` first and wand IDs after it. Validate ownership on the server. Charge `Config.GEAR.REROLL` and replace the item together. A changed stat can go down. Salvage consumes the piece and returns its cards.

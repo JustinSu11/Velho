@@ -7,8 +7,8 @@ local Wand = require(script.Parent.Wand)
 
 local Snap = { LIMIT = 900 }
 
-local HEAD, PLAYER, ENEMY, SHOT, FIRE, MARK = 12, 25, 11, 12, 3, 6
-local GRID = 1000 -- positions are sent in thousandths of a stud
+local HEAD, PLAYER, ENEMY, SHOT, FIRE, MARK = 14, 25, 11, 12, 3, 6
+local FINEST = 1000 -- positions are sent in thousandths of a stud, or coarser if the floor is over 65 studs
 local TURN = 2 * math.pi
 
 local function u8(v: number): number
@@ -36,14 +36,14 @@ local function stains(n: number, into)
 	return into
 end
 
-local function writeSpot(b: buffer, at: number, o)
-	buffer.writeu16(b, at, u16(o.x * GRID))
-	buffer.writeu16(b, at + 2, u16(o.y * GRID))
-	buffer.writeu16(b, at + 4, u16(o.z * GRID))
+local function writeSpot(b: buffer, at: number, o, grid: number)
+	buffer.writeu16(b, at, u16(o.x * grid))
+	buffer.writeu16(b, at + 2, u16(o.y * grid))
+	buffer.writeu16(b, at + 4, u16(o.z * grid))
 end
-local function readSpot(b: buffer, at: number, into)
+local function readSpot(b: buffer, at: number, into, grid: number)
 	into.x, into.y, into.z =
-		buffer.readu16(b, at) / GRID, buffer.readu16(b, at + 2) / GRID, buffer.readu16(b, at + 4) / GRID
+		buffer.readu16(b, at) / grid, buffer.readu16(b, at + 2) / grid, buffer.readu16(b, at + 4) / grid
 	return into
 end
 
@@ -51,6 +51,8 @@ end
 -- stepMs and packMs are how long the server took, for the performance display.
 -- seconds is the floor clock.
 function Snap.pack(seq: number, room: number, world, fires, stepMs: number, packMs: number, seconds: number): buffer
+	local sim = world.sim
+	local grid = math.min(FINEST, 65535 // math.max(sim.X, sim.Y, sim.Z))
 	local living, marks = {}, {}
 	for _, e in world.enemies do
 		if e.hp > 0 then
@@ -73,10 +75,11 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 	buffer.writeu8(b, 8, shots)
 	buffer.writeu8(b, 9, #marks)
 	buffer.writeu16(b, 10, u16(math.floor(seconds * 10)))
+	buffer.writeu16(b, 12, grid)
 	local at = HEAD
 	for _, p in world.order do
 		buffer.writef64(b, at, p.id)
-		writeSpot(b, at + 8, p)
+		writeSpot(b, at + 8, p, grid)
 		buffer.writeu16(b, at + 14, u16(math.ceil(p.hp * 10)))
 		buffer.writeu16(b, at + 16, u16(p.maxHp * 10))
 		buffer.writeu8(b, at + 18, u8(p.mana / Config.MANA * 255))
@@ -94,7 +97,7 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 	end
 	for _, e in living do
 		buffer.writeu8(b, at, e.id)
-		writeSpot(b, at + 1, e)
+		writeSpot(b, at + 1, e, grid)
 		buffer.writeu8(b, at + 7, math.floor(e.face % TURN / TURN * 256) % 256)
 		buffer.writeu16(b, at + 8, u16(math.ceil(e.hp * 10)))
 		buffer.writeu8(b, at + 10, flags({ e.oil > 0, e.wet > 0, e.burn > 0, e.inAcid, e.wind > 0 }))
@@ -107,8 +110,8 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 		at += FIRE
 	end
 	for _, m in marks do
-		buffer.writeu16(b, at, u16(m.x * GRID))
-		buffer.writeu16(b, at + 2, u16(m.z * GRID))
+		buffer.writeu16(b, at, u16(m.x * grid))
+		buffer.writeu16(b, at + 2, u16(m.z * grid))
 		buffer.writeu8(b, at + 4, u8(m.r * 10))
 		buffer.writeu8(b, at + 5, u8(m.left * 100))
 		at += MARK
@@ -116,7 +119,7 @@ function Snap.pack(seq: number, room: number, world, fires, stepMs: number, pack
 	for i = #world.shots - shots + 1, #world.shots do -- newest ones if they don't all fit
 		local p = world.shots[i]
 		buffer.writeu16(b, at, p.id % 65536)
-		writeSpot(b, at + 2, p)
+		writeSpot(b, at + 2, p, grid)
 		buffer.writeu8(b, at + 8, table.find(Wand.Order, p.shot.card) :: number + (if p.shot.grow > 0 then 128 else 0))
 		for k, v in { p.vx, p.vy, p.vz } do
 			buffer.writei8(b, at + 8 + k, math.clamp(math.floor(v + 0.5), -127, 127))
@@ -128,7 +131,7 @@ end
 
 -- players, enemies and shots come back by id.
 function Snap.read(b: buffer)
-	local r8 = buffer.readu8
+	local r8, grid = buffer.readu8, buffer.readu16(b, 12)
 	local snap = {
 		seq = buffer.readu16(b, 0),
 		room = r8(b, 2),
@@ -156,7 +159,7 @@ function Snap.read(b: buffer)
 				revived = r8(b, at + 23) / 255,
 				charge = r8(b, at + 24),
 				pointers = { r8(b, at + 20), r8(b, at + 21) },
-			})
+			}, grid)
 		)
 		at += PLAYER
 	end
@@ -168,7 +171,7 @@ function Snap.read(b: buffer)
 				face = r8(b, at + 7) / 256 * TURN,
 				hp = buffer.readu16(b, at + 8) / 10,
 				wind = if flag(f, 5) then 1 else 0,
-			})
+			}, grid)
 		)
 		at += ENEMY
 	end
@@ -178,8 +181,8 @@ function Snap.read(b: buffer)
 	end
 	for _ = 1, r8(b, 9) do
 		table.insert(snap.marks, {
-			x = buffer.readu16(b, at) / GRID,
-			z = buffer.readu16(b, at + 2) / GRID,
+			x = buffer.readu16(b, at) / grid,
+			z = buffer.readu16(b, at + 2) / grid,
 			r = r8(b, at + 4) / 10,
 			left = r8(b, at + 5) / 100,
 		})
@@ -193,7 +196,7 @@ function Snap.read(b: buffer)
 			vx = buffer.readi8(b, at + 9),
 			vy = buffer.readi8(b, at + 10),
 			vz = buffer.readi8(b, at + 11),
-		})
+		}, grid)
 		at += SHOT
 	end
 	return snap

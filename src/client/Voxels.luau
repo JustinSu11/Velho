@@ -76,11 +76,32 @@ function Voxels:load(sim)
 	self:flush(sim, math.huge)
 end
 
+-- Is this chunk only air, or only bedrock? Most of a grand floor is.
+local function nothing(grid: buffer, base: number, SZ: number, SY: number, ex: number, ey: number, ez: number): boolean
+	local first = buffer.readu8(grid, base)
+	if (first ~= 0 and first ~= 7) or ex < C then
+		return false
+	end
+	local four = first * 0x01010101
+	for y = 0, ey - 1 do
+		for z = 0, ez - 1 do
+			local i = base + z * SZ + y * SY
+			if buffer.readu32(grid, i) ~= four or buffer.readu32(grid, i + 4) ~= four then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 local function buildChunk(self, sim, key: number)
 	local CX: number, CZ: number = sim.CX, sim.CZ
 	local ox, oz, oy = (key % CX) * C, (key // CX % CZ) * C, key // (CX * CZ) * C
 	local ex, ey, ez = math.min(C, sim.X - ox), math.min(C, sim.Y - oy), math.min(C, sim.Z - oz)
 	local grid, SZ: number, SY: number, seen = sim.grid, sim.SZ, sim.SY, self.seen
+	if not self.chunks[key] and nothing(grid, ox + oz * SZ + oy * SY, SZ, SY, ex, ey, ez) then
+		return
+	end
 	buffer.fill(seen, 0, 0)
 	local want = {}
 	for y = 0, ey - 1 do
