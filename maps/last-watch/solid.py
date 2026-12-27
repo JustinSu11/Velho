@@ -128,15 +128,15 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
         k = np.clip(n[..., 2] * .55 + v[..., 2] * .35 + .35, 0, 1)[..., None]
         return np.where(k < .5, dark + (mid - dark) * k * 2, mid + (lit - mid) * (k - .5) * 2)
     f = np.repeat(unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]))[:, None], 3, 1); N = unit(f * .6 + T * .4)
-    if size.min() < 2: P.add(mat, V * size * .44 + at, tone(V, N) * .6 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
+    if size.min() < 1.65: P.add(mat, V * size * .44 + at, tone(V, N) * .6 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
     d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .05]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     big = max(leaf * 3.1, size.min() * .5)
     for v, n in list(zip(base, d))[:max(4, int(shards * .8))]:
-        n = unit(n * [1, 1, .8] + rng.normal(size=3) * .28); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = big * rng.uniform(.7, 1.25); c = v * size * .98 + at + n * L * .06; k = tone(v, n) * rng.uniform(.86, 1.18)
+        n = unit(n * [1, 1, .8] + rng.normal(size=3) * .28); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = big * rng.uniform(.7, 1.25); c = v * size * .98 + at + n * L * .06; k = tone(v, n) * (rng.uniform(.86, 1.18) if size.min() < 1.65 else rng.uniform(.6, 1.45))
         card(P, "spray" if rng.random() < .6 else "sprig", c - x * L / 2 - y * L / 2, x * L, y * L, (k, k), unit(n * [.8, .8, .6] - [0, 0, .25]))
-    if size.min() >= 2:                                      # a treetop has no body: from below it would show as a smooth ball. Many tilted sprays fill it
+    if size.min() >= 1.65:                                      # a treetop has no body: from below it would show as a smooth ball. Many tilted sprays fill it
         for v in unit(rng.normal(size=(10, 3)) * [1, 1, .6] - [0, 0, .35]) * rng.uniform(.25, .8, (10, 1)):
-            n = unit(rng.normal(size=3) * .5 + [0, 0, -.8]); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = size[:2].mean() * rng.uniform(.75, 1.15); k = tone(v * 1.2, unit(v)) * rng.uniform(.65, 1.2)
+            n = unit(rng.normal(size=3) * .5 + [0, 0, -.8]); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = size[:2].mean() * rng.uniform(.75, 1.15); k = tone(v * 1.2, unit(v)) * rng.uniform(.45, 1.5)
             card(P, "spray" if rng.random() < .6 else "sprig", at + v * size - x * L / 2 - y * L / 2, x * L, y * L, (k, k * .8), n)
         return
     for tilt in range(3):                                    # leafy outlines round the body of a bush, from the sides and from below
