@@ -111,6 +111,7 @@ local DIM: { [string]: Color3 } = {
 	acid = Color3.new(0.6, 0.56, 0.45),
 	glow = Color3.new(0.6, 0.64, 0.66),
 	fire = Color3.new(0.85, 0.6, 0.5),
+	oil = Color3.fromRGB(30, 24, 20),
 }
 local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.5 }
 local art, started = folder("Art"), os.clock()
@@ -155,11 +156,6 @@ for _, info in scene.parts do
 	p.CanQuery = p.CanCollide
 	p.Size = Vector3.new(info.size[1], info.size[2], info.size[3])
 	p.CFrame = CFrame.new(info.pos[1], info.pos[2], info.pos[3]) * CFrame.Angles(0, math.rad(info.yaw), 0)
-	if mat == "oil" then
-		p.Reflectance = 0.02
-	elseif mat == "water" then
-		p.Reflectance = 0.03
-	end
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
 		p.CastShadow = false
@@ -254,9 +250,9 @@ pcall(function()
 end)
 L.ClockTime = 10.6
 L.GeographicLatitude = -28
-L.Brightness = 2.9
-L.Ambient = Color3.fromRGB(78, 100, 108)
-L.OutdoorAmbient = Color3.fromRGB(106, 134, 138)
+L.Brightness = 2.6
+L.Ambient = Color3.fromRGB(88, 112, 120)
+L.OutdoorAmbient = Color3.fromRGB(118, 148, 152)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -267,6 +263,12 @@ L.GlobalShadows = true
 L.FogColor = Color3.fromRGB(96, 142, 140)
 L.FogStart = 60
 L.FogEnd = 540
+-- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
+local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
+for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+	mirrored["Skybox" .. side] = "rbxasset://textures/blackBkg_square.png"
+end
+fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
 fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.18, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
