@@ -48,8 +48,8 @@ def noise(rng, n, step):
     step = np.broadcast_to(step, 3); m = [int(np.ceil(a / s)) + 4 for a, s in zip(n, step)]; g = rng.uniform(-1, 1, m); at = np.meshgrid(*[np.arange(a) / s + 1 for a, s in zip(n, step)], indexing="ij", sparse=False)
     return nd.map_coordinates(g, at, order=2, mode="nearest").astype(np.float32) * 1.5
 
-def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bump=.1, strata=0., grain=0., moss=.62, thick=.35, top=(.30, .46, .20), hang=0, foot=6., size=1., mats=None):
-    """Turn the parts of a piece into one carved stone. v: cell size. melt: cells of softening. chip, crack, bump, strata, thick: depth in studs.
+def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bump=.1, strata=0., grain=0., moss=.62, thick=.35, top=(.30, .46, .20), hang=0, foot=6., size=1., smooth=.5, mats=None):
+    """smooth: 0 shades every chipped plane on its own, 1 rounds them. Turn the parts of a piece into one carved stone. v: cell size. melt: cells of softening. chip, crack, bump, strata, thick: depth in studs.
     moss: how level a face must be to grow it. hang: how many moss fringes. foot: height of the damp foot."""
     src = [l for m in (mats or [mat]) for l in P.g.pop(m, [])]; T = np.concatenate([l[0] for l in src]); pad = 5 * v; lo = T.min((0, 1)) - pad; n = np.ceil((T.max((0, 1)) + pad - lo) / v).astype(int); occ = fill(T, lo, n, v)
     f = nd.gaussian_filter((nd.distance_transform_edt(~occ) - nd.distance_transform_edt(occ)).astype(np.float32) * v, melt); near = np.abs(f) < 3.5
@@ -62,7 +62,7 @@ def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bu
         z = np.arange(n[2])[None, None] * v + 1.6 * noise(rng, n, 9 / v) ; k = np.cumsum(rng.uniform(1.2, 4.5, 60)); d = rng.uniform(-1, 1, 61); i = np.searchsorted(k, np.maximum(z, 0)); f += strata * nd.gaussian_filter(d[i].astype(np.float32), .8)
         f += strata * 1.1 * np.clip(1 - np.abs(noise(rng, n, (7 / v, 7 / v, 40 / v))) / .12, 0, 1)
     if grain: q = noise(rng, n, (1.5 / v, 1.5 / v, 13 / v)); f += grain * (1 - 3 * np.abs(q)).clip(-.6, 1); groove = np.maximum(groove, np.clip(1 - 5 * np.abs(q), 0, 1) * .8)        # ropes of bark
-    f = nd.gaussian_filter(f, .55); g = np.stack(np.gradient(nd.gaussian_filter(f, 1.6)), -1); up = g[..., 2] / (np.linalg.norm(g, axis=-1) + 1e-6); grown = np.clip((up + .32 * noise(rng, n, 2.6 / v / size) + .12 * noise(rng, n, .7 / v / size) - moss) * 5, 0, 1); grown = nd.gaussian_filter(grown, 1.2) if moss < 1 else grown * 0
+    f = nd.gaussian_filter(f, .3 + .5 * smooth); g = np.stack(np.gradient(nd.gaussian_filter(f, 1.6)), -1); up = g[..., 2] / (np.linalg.norm(g, axis=-1) + 1e-6); grown = np.clip((up + .32 * noise(rng, n, 2.6 / v / size) + .12 * noise(rng, n, .7 / v / size) - moss) * 5, 0, 1); grown = nd.gaussian_filter(grown, 1.2) if moss < 1 else grown * 0
     f2 = f - thick * grown * (1 + .5 * noise(rng, n, .8 / v / size)); f2[~near & (f2 < 0) & (f > 1)] = 1; hollow = np.clip((f - nd.gaussian_filter(f, 2.6)) / v, -1, 1)       # dirt sits where the stone folds in
     V, F, _, _ = marching_cubes(np.pad(f2, 1, constant_values=2.), 0.); V -= 1; lab, cnt = nd.label(np.pad(f2, 1, constant_values=2.) < 0)
     if cnt > 1:                                              # crumbs that came loose
@@ -78,13 +78,14 @@ def sculpt(P, mat, color, rng, v=.2, tris=9000, melt=1.1, chip=.5, crack=.35, bu
     d, i = cKDTree(q).query(W, 6); base = np.tile(base, (7, 1))[i]; w_ = 1 / (d + .15) ** 2; base = (base * w_[..., None]).sum(1) / w_.sum(1)[:, None]          # keeps darker parts dark
     C = base * k[:, None]; damp = np.clip(1 - z / foot, 0, 1)[:, None] * .5 + .3 * np.clip(streak * 1.5 - .3, 0, 1)[:, None]; C = C * (1 - damp * np.array([.22, .06, .2]))
     G = np.asarray(top, float) * (.72 + .4 * np.clip(N[:, 2:3], 0, 1) + .16 * tone[:, None]); C = C + (np.clip(m * 1.6, 0, 1) * .55)[:, None] * (G - C); soft = m[F].mean(1) > .42
-    nn = N[F] * .5 + n_[:, None] * .5; nn /= np.linalg.norm(nn, axis=2, keepdims=True)
+    nn = N[F] * smooth + n_[:, None] * (1 - smooth); nn /= np.linalg.norm(nn, axis=2, keepdims=True)
     P.add(mat, W[F][~soft], np.clip(C[F][~soft], 0, 1), nn[~soft])
     if soft.any(): P.add("moss", W[F][soft], np.clip(G[F][soft], 0, 1), nn[soft])
     if hang:                                                 # fringes hang where moss ends on a steep face
         q = m[F]; b = np.where((q.max(1) > .42) & (q.min(1) < .42) & (np.abs(n_[:, 2]) < .8))[0]
         if len(b):
             for i in rng.choice(b, min(hang, len(b)), False):
-                p, o = W[F[i]].mean(0), n_[i] * [1, 1, 0]; o = o / (np.linalg.norm(o) + 1e-9); x = np.array([-o[1], o[0], 0]); w = rng.uniform(.6, 1.3) * size; d = rng.uniform(.5, 1.1) * size; col = np.asarray(top) * rng.uniform(.75, 1.05)
+                p, o = W[F[i]].mean(0), n_[i] * [1, 1, 0]; o = o / (np.linalg.norm(o) + 1e-9); v0, v1, v2 = W[F[i]]; u = np.linalg.lstsq(np.array([v1 - v0, v2 - v0, n_[i]]), np.array([m[F[i][1]] - m[F[i][0]], m[F[i][2]] - m[F[i][0]], 0]), rcond=None)[0]; x = np.cross(n_[i], u); x = x / (np.linalg.norm(x) + 1e-9); side = np.array([-o[1], o[0], 0]); x = x * (1 if x @ side > 0 else -1); x = S.unit(side + x) if x @ side > .3 else side          # it follows the rim of the moss
+                w = rng.uniform(.6, 1.3) * size; d = rng.uniform(.5, 1.1) * size; col = np.asarray(top) * rng.uniform(.75, 1.05)
                 S.card(P, "fringe", p + o * .06 * size - x * w / 2 + [0, 0, .1 * size], x * w, np.array([0, 0, -d]) + o * .1, (col * 1.05, col * .75), S.unit(o + [0, 0, .5]))
     return P
