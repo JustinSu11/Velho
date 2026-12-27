@@ -33,7 +33,7 @@ def shift(a, x, y): return np.roll(a, (y, x), (0, 1))
 def rock(g):
     """Cliff stone: layers, cracks with a pale lower lip, lichen and dark water marks."""
     lay = noise(g, 7, (9, 1)); e, cell = cells(g, 26, .55, 60); h = .45 + .3 * (lay - .5) + .25 * (noise(g, 26) - .5) + .3 * (cell - .5); f = strokes(g, h, 5200, 44, 11, 6, 16, .07); crack = np.clip(1 - e / 4.5, 0, 1) * (noise(g, 34) > .4)
-    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .62 * crack) + .2 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
+    lip = np.clip(shift(crack, 1, 5) - crack, 0, 1); v = .5 + .62 * f; v = v * (1 - .45 * crack) + .14 * lip; streak = np.clip(noise(g, 5, (1, 14)) * 2.4 - 1.45, 0, 1); C = tint(v, (.99, 1, 1.01)); C = mix(C, C * [.66, .7, .72], streak * .75)
     li = np.clip((noise(g, 3.5) * .55 + noise(g, 20) * .75 - .74) * 9, 0, 1) * .8; return mix(C, tint(.72 + .34 * f, (1, 1.04, .86)), li), f * .8 - crack * .9
 def stone(g):
     """Cut stone: chisel marks, chips, stains."""
@@ -80,15 +80,20 @@ def beam(g):
     """The same timber lying down."""
     C, h = wood(g); return C.transpose(1, 0, 2), h.T
 
-ALL = dict(rock=(rock, 2.2), stone=(stone, 1.6), bark=(bark, 3.), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4))
+def ripple(g):
+    """Still liquid: faint light lines that cross each other."""
+    e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .5 * line, (.97, 1, 1.02)), f * .4 + line * .2
+
+ALL = dict(rock=(rock, 1.5), stone=(stone, 1.6), bark=(bark, 3.), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
 def write(out="out"):
-    os.makedirs(out, exist_ok=True); sheet = Image.new("RGB", (N * 4, N * 4))
+    os.makedirs(out, exist_ok=True); sheet = Image.new("RGB", (N * 5, N * 4))
     for i, (name, (f, deep)) in enumerate(ALL.items()):
         C, h = f(np.random.default_rng(i + 3 - (name == "beam"))); C = np.clip(C * (.8 / C.mean()), 0, 1); h = gaussian_filter(h, .8, mode="wrap")
         gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * deep, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * deep; n = np.stack([-gx, gy, np.ones_like(h)], -1); n = n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
         for tag, a in (("", C), ("_n", n)):
             with open(f"{out}/{name}{tag}.rgba", "wb") as o: o.write(np.uint32([N, N]).tobytes()); o.write(np.uint8(np.concatenate([a, np.ones((N, N, 1))], -1) * 255).tobytes())
-        sheet.paste(Image.fromarray(np.uint8(C * 255)), (N * (i % 4), N * (i // 4))); sheet.paste(Image.fromarray(np.uint8(n * 255)), (N * (i % 4), N * (i // 4 + 2)))
-    with open(f"{out}/rough.rgba", "wb") as o: o.write(np.uint32([8, 8]).tobytes()); o.write(np.full((8, 8, 4), [215, 215, 215, 255], np.uint8).tobytes())
+        sheet.paste(Image.fromarray(np.uint8(C * 255)), (N * (i % 5), N * (i // 5))); sheet.paste(Image.fromarray(np.uint8(n * 255)), (N * (i % 5), N * (i // 5 + 2)))
+    for name, v in (("rough", 215), ("wet", 120)):
+        with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32([8, 8]).tobytes()); o.write(np.full((8, 8, 4), [v, v, v, 255], np.uint8).tobytes())
     return sheet
 if __name__ == "__main__": write().save("/tmp/tex.png")

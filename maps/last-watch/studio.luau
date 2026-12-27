@@ -100,7 +100,7 @@ for mat, skin in scene.skins do
 	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
 	if skin[1] ~= "leaf" then -- with a roughness map, sunlit leaf edges burn out to white
-		v.RoughnessMapContent = image("rough")
+		v.RoughnessMapContent = image(if skin[1] == "ripple" then "wet" else "rough")
 	end
 	v.Parent = MaterialService
 end
@@ -113,7 +113,7 @@ local DIM: { [string]: Color3 } = {
 	fire = Color3.new(0.85, 0.6, 0.5),
 	oil = Color3.fromRGB(30, 24, 20),
 }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.5 }
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
