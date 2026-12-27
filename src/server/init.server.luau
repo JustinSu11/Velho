@@ -3,6 +3,8 @@
 -- loot and checkpoints, and one door that everyone walks to when ready. Players' devices only send where they aim and what
 -- they pick, and draw what comes back.
 -- The messages it sends and receives are listed in Remotes/Net.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +19,7 @@ local Sync = require(Shared:WaitForChild("Sync"))
 local Tower = require(Shared:WaitForChild("Tower"))
 local Wand = require(Shared:WaitForChild("Wand"))
 local World = require(Shared:WaitForChild("World"))
+local Save = require(script:WaitForChild("Save"))
 local Net = require(script:WaitForChild("Remotes"):WaitForChild("Net"))
 local NET = Config.NET
 local toRoom, toSnap = Net.toRoom, Net.toSnap
@@ -43,13 +46,14 @@ spawnPoint.Duration = 0
 spawnPoint.Parent = workspace
 
 -- ---------- state ----------
--- people: player -> what they keep between climbs (wands, bag, checkpoint, best,
--- materials) and where they are now (aim, clicks, arrived, choices, menu, ...).
+-- loaded: player -> what they keep (see Save) for everyone whose save is open here,
+-- also while they wait for a place.
+-- people: the same table for those in the climb, which also says where they are now (aim, clicks, arrived, choices, menu, ...).
 --   late      joined after this set of five floors began, so its boss earns no checkpoint
 --   deciding  hasn't answered "Keep climbing or return" yet
 --   earned    was in this floor's fight when it was cleared, so its loot is theirs
 --   home      chose to return, and hasn't pressed "Climb again" yet
-local people = {}
+local loaded, people = {}, {}
 local run: any = nil -- the climb everyone here shares, or nil while nobody plays
 local roomId, seq = 0, 0
 local sinceSnap, sinceCells, stepMs, packMs, statsAt = 0, 0, 0, 0, 0
@@ -64,8 +68,37 @@ local function bodyOf(player: Player)
 	return run.world.players[player.UserId]
 end
 
-local function newPerson()
-	return { bag = {}, checkpoint = 0, materials = 0, best = {}, arrived = false } :: any
+local function newPerson(data: Save.Data)
+	local p = table.clone(data) :: any
+	p.arrived = false
+	p.wands = data.wands
+		and { Wand.new(#data.wands[1].cards, data.wands[1].cards), Wand.new(#data.wands[2].cards, data.wands[2].cards) }
+	return p
+end
+
+-- The part of a person that gets saved.
+local function toSave(p): Save.Data
+	local wands, bag = nil, table.clone(p.bag)
+	if p.wands then
+		wands = {}
+		for i, w in p.wands do
+			wands[i] = { cards = table.clone(w.cards) }
+		end
+	end
+	if p.choices then
+		table.insert(bag, p.choices[1])
+	end -- not picked yet, so leaving now keeps the first
+	return {
+		version = Config.SAVE.VERSION,
+		checkpoint = p.checkpoint,
+		materials = p.materials,
+		gold = p.gold,
+		wands = wands,
+		bag = bag,
+		best = p.best,
+		gear = p.gear,
+		worn = p.worn,
+	}
 end
 
 -- What a new body starts with after a fall or a return: wands, cards and
@@ -190,9 +223,94 @@ local function finish(returned: boolean)
 	end
 end
 
+-- ---------- saves ----------
+local WHY = {
+	busy = "Your last game is still saving. Nothing is lost. Please join again in a few minutes.",
+	offline = "Roblox couldn't load your progress. Nothing is lost. Please join again in a few minutes.",
+	newer = "This server is older than your save. Nothing is lost. Please join again.",
+	damaged = "Your save couldn't be read, so we left it untouched. Please tell the makers of Velho.",
+}
+local isStudio = RunService:IsStudio()
+local saves: Save.Save? = nil -- nil only in a Studio place without data stores
+do
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore(Config.SAVE.STORE .. (if isStudio then "Studio" else ""))
+	end)
+	if ok then
+		saves = Save.new(store :: any, function()
+			return HttpService:GenerateGUID(false)
+		end, isStudio)
+	else
+		warn("Nothing will be saved:", store)
+	end
+end
+
+-- Opens a player's save. Without it they can't play, or they'd start over and
+-- lose what they do now. Only Studio goes on without saving.
+local opening = {}
+local function openSave(player: Player): boolean
+	if loaded[player] then
+		return true
+	elseif opening[player] then
+		return false
+	end
+	opening[player] = true
+	local session, data, problem
+	if saves then
+		session, data, problem = saves:load(player.UserId)
+	end
+	opening[player] = nil
+	if player.Parent ~= Players then -- left while it loaded
+		if saves and session then
+			saves:close(session)
+		end
+		return false
+	end
+	if not data then
+		if not isStudio then
+			player:Kick(WHY[problem or "offline"])
+			return false
+		end
+		warn("Playing without saving:", problem or "no data store")
+	end
+	local p = newPerson(data or Save.fresh())
+	p.session = session
+	if session then
+		session.read = function()
+			return toSave(p)
+		end
+	end
+	loaded[player] = p
+	return true
+end
+
+local function closeSave(player: Player)
+	local p = loaded[player]
+	loaded[player] = nil
+	if p and p.session and saves then
+		task.spawn(function()
+			saves:close(p.session)
+		end)
+	end
+end
+
+if saves then
+	local all = saves
+	task.spawn(function()
+		while true do
+			task.wait(Config.SAVE.AUTOSAVE_SECONDS)
+			all:saveAll()
+		end
+	end)
+	game:BindToClose(function()
+		all:closeAll()
+	end)
+end
+
 -- ---------- joining and leaving ----------
 local function join(player: Player)
-	if people[player] or player.Parent ~= Players then
+	local p = loaded[player]
+	if not p or people[player] or player.Parent ~= Players then
 		return
 	end
 	local here = 0
@@ -203,7 +321,6 @@ local function join(player: Player)
 		toRoom:FireClient(player, "full")
 		return
 	end
-	local p = newPerson()
 	if not run then
 		people[player] = p
 		startRun()
@@ -231,6 +348,7 @@ local function join(player: Player)
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	closeSave(player)
 	if not people[player] then
 		return
 	end
@@ -249,13 +367,21 @@ end)
 -- ---------- after a fight ----------
 -- The moment the last enemy falls: stop the clock, note who earned the loot and save checkpoints.
 local function floorCleared()
-	run.clearedAt = os.clock()
+	local climb = run
+	run.clearedAt, run.saving = os.clock(), 0
 	run.climbers = count("up") + count("down")
 	run.result = run.tower:clear(run.world.players)
 	for player, p in people do
 		p.earned = bodyOf(player).state ~= "out"
 		if run.tower.room.boss and p.earned and not p.late then
 			p.checkpoint = math.max(p.checkpoint, run.result.floor)
+			if saves and p.session then
+				climb.saving += 1
+				task.spawn(function()
+					saves:save(p.session)
+					climb.saving -= 1
+				end)
+			end
 		end
 	end
 end
@@ -345,7 +471,7 @@ end
 -- ---------- what players send ----------
 -- New wands must hold exactly the cards the player already owns.
 local function sameCards(b, bag, wands: any, newBag: any): boolean
-	if type(wands) ~= "table" or type(newBag) ~= "table" or #newBag > 200 then
+	if type(wands) ~= "table" or type(newBag) ~= "table" or #newBag > #bag + 100 then
 		return false
 	end
 	local left = {}
@@ -395,7 +521,9 @@ end
 
 function Net.onAct(player: Player, what: string, a: any, b: any)
 	if what == "hello" then
-		join(player)
+		if openSave(player) then
+			join(player)
+		end
 		return
 	end
 	local p = people[player]
@@ -552,9 +680,14 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	step(dt)
 	if run.clearedAt and not run.over then
+		local since = os.clock() - run.clearedAt
 		if run.door then
 			checkDoor()
-		elseif os.clock() - run.clearedAt > 1.2 and not whoIsDown() then
+		elseif
+			since > 1.2
+			and not whoIsDown()
+			and (run.saving == 0 or since > Config.SAVE.CHECKPOINT_SECONDS) -- a checkpoint is stored before it's shown
+		then
 			giveLoot()
 		end
 	end

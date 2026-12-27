@@ -28,6 +28,11 @@ for _, f in files("src/shared") do
 	script("ModuleScript", (string.gsub(f, "%.luau$", "")), "src/shared/" .. f, folder)
 end
 local server = script("Script", "Server", "src/server/init.server.luau", svc("ServerScriptService"))
+for _, f in files("src/server") do
+	if string.match(f, "%.luau$") and f ~= "init.server.luau" then
+		script("ModuleScript", (string.gsub(f, "%.luau$", "")), "src/server/" .. f, server)
+	end
+end
 local remotes = I.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = server
