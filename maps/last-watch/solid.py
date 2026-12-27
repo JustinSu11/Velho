@@ -121,16 +121,16 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
     """A leaf cloud: a lumpy flat-bottomed body with loose leaves standing off it.
     Shaded as one round shape, bright on top, dark below."""
     at, size, (dark, mid, lit) = np.asarray(at, float), np.asarray(size, float) / 2, [np.asarray(c) for c in colors]
-    T = ico(level); w = rng.uniform(1.4, 3, (4, 3)); ph = rng.uniform(0, 6, 4)
+    T = ico(min(level, 1)); w = rng.uniform(1.4, 3, (4, 3)); ph = rng.uniform(0, 6, 4)
     def lump(v): return 1 + .13 * sum(np.sin(v @ w[i] * 1.7 + ph[i]) for i in range(4)) / 1.6
     V = T * lump(T)[..., None]; V[..., 2] = np.where(V[..., 2] < 0, V[..., 2] * .55, V[..., 2])
     def tone(v, n):
         k = np.clip(n[..., 2] * .55 + v[..., 2] * .35 + .35, 0, 1)[..., None]
         return np.where(k < .5, dark + (mid - dark) * k * 2, mid + (lit - mid) * (k - .5) * 2)
     f = np.repeat(unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]))[:, None], 3, 1); N = unit(f * .6 + T * .4)
-    P.add(mat, V * size * .9 + at, tone(V, N) * .8 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
-    d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .15]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
+    P.add(mat, V * size * .7 + at, tone(V, N) * .55 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
+    d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .05]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     big = max(leaf * 3.1, size.min() * .5)
-    for v, n in list(zip(base, d))[:max(2, int(shards * .5))]:
+    for v, n in list(zip(base, d))[:max(4, int(shards * .8))]:
         n = unit(n * [1, 1, .8] + rng.normal(size=3) * .28); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = big * rng.uniform(.7, 1.25); c = v * size * .98 + at + n * L * .06; k = tone(v, n) * rng.uniform(.86, 1.18)
         card(P, "spray" if rng.random() < .6 else "sprig", c - x * L / 2 - y * L / 2, x * L, y * L, (k, k), unit(n * [.8, .8, .6] - [0, 0, .25]))
