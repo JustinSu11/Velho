@@ -128,14 +128,14 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
         k = np.clip(n[..., 2] * .55 + v[..., 2] * .35 + .35, 0, 1)[..., None]
         return np.where(k < .5, dark + (mid - dark) * k * 2, mid + (lit - mid) * (k - .5) * 2)
     f = np.repeat(unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]))[:, None], 3, 1); N = unit(f * .6 + T * .4)
-    P.add(mat, V * size * .44 + at, tone(V, N) * .6 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
+    if size.min() < 2: P.add(mat, V * size * .44 + at, tone(V, N) * .6 * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
     d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .05]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     big = max(leaf * 3.1, size.min() * .5)
     for v, n in list(zip(base, d))[:max(4, int(shards * .8))]:
         n = unit(n * [1, 1, .8] + rng.normal(size=3) * .28); x = unit(np.cross(n, rng.normal(size=3))); y = np.cross(n, x); L = big * rng.uniform(.7, 1.25); c = v * size * .98 + at + n * L * .06; k = tone(v, n) * rng.uniform(.86, 1.18)
         card(P, "spray" if rng.random() < .6 else "sprig", c - x * L / 2 - y * L / 2, x * L, y * L, (k, k), unit(n * [.8, .8, .6] - [0, 0, .25]))
-    for tilt in range(3):                                    # leafy outlines round the body from the sides and from below, or it shows as a smooth ball
+    for tilt in range(3 if size.min() < 2 else 7):                                    # leafy outlines round the body from the sides and from below, or it shows as a smooth ball. Treetops have no body at all
         w = size * rng.uniform(1.0, 1.25, 3); a = rng.uniform(0, 3.14) if tilt else rng.uniform(0, 6.28); ca, sa = np.cos(a), np.sin(a)
         if tilt == 0: x, y, c, n, k = np.array([ca, sa, 0]) * w[0] * 2, np.array([-sa, ca, 0]) * w[1] * 2, at - [0, 0, size[2] * .3], [0, 0, -1.], dark * .5 + mid * .4
-        else: a = a / 2 + tilt * 1.57; x, y, c, n, k = np.array([np.cos(a), np.sin(a), 0]) * w[0] * 2, np.array([0, 0, -1.]) * w[2] * 1.7, at + [0, 0, size[2] * .15], [-np.sin(a), np.cos(a), .2], mid * .85
+        else: a = a / 2 + tilt * (1.57 if tilt < 3 else 2.4); x, y, c, n, k = np.array([np.cos(a), np.sin(a), 0]) * w[0] * 2, np.array([0, 0, -1.]) * w[2] * 1.7, at + [0, 0, size[2] * .15] + (0 if tilt < 3 else rng.uniform(-.45, .45, 3) * size), [-np.sin(a), np.cos(a), .2], mid * .85
         card(P, "spray", c - x / 2 - y / 2, x, y, (k * 1.15, k * .7), unit(np.array(n, float)))

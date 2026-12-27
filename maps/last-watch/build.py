@@ -567,7 +567,7 @@ def warden(name, lit, whole=True, arms=(-1, 1), look=0):
         if not whole:                                        # its neck, broken off, and the forest on top
             for k in range(7): rock(P, "stone", MASON * r(.75, 1), (r(-2.4, 2.4), r(-2, 2), 32.2), (r(1.6, 3), r(1.6, 3), r(1.4, 3.4)), 11, top=MOSS)
             leaves(P, GREEN, (.6, 0, 33.6), (7, 6, 3), 60, 1.2, 1)
-        SC.carve(P, "stone", MASON, S.rng, v=.21, tris=19000, melt=.4, chip=.32, crack=.75, bump=.05, smooth=.08, moss=.72, thick=.3, top=MOSS, hang=0 if lit else 60, foot=9); wear(B, "stone", 2, S.rng); P.join(B)
+        SC.carve(P, "stone", MASON, S.rng, v=.21, tris=19000, melt=.4, chip=.15, crack=.65, bump=.02, smooth=.12, moss=.72, thick=.3, top=MOSS, hang=0 if lit else 60, foot=9); wear(B, "stone", 2, S.rng); P.join(B)
         H = Piece(); hood(H, lit) if whole else None; whole and carved_head(H); P.join(H, (turn(look, 24, look * .35), np.array([0, -1.1, 31]))); P.carved = True
         zz = [p[0] for p in prof]; wide = lambda z, a: np.array([math.cos(a) * (np.interp(z, zz, [p[1] for p in prof]) * 1.05), math.sin(a) * (np.interp(z, zz, [p[2] for p in prof]) * 1.06), z])
         if not lit:                                          # moss and leaves on shoulders, bowl and hem
@@ -701,7 +701,7 @@ def drift(name, cols, n, wide):
         for i in range(n):
             a, w, b = r(0, 6.283), r(1.6, 2.7), r(0, 6.283); k = wide * r(0, 1) ** .7; x, y = np.array([math.cos(a), math.sin(a), r(-.05, .05)]) * w, np.array([math.sin(a), -math.cos(a), r(-.05, .05)]) * w; c = cols[i % len(cols)] * r(.75, 1.15)
             S.card(P, ["spray", "sprig"][i % 2], np.array([math.cos(b) * k, math.sin(b) * k * .55, .12 + i * .035]) - x / 2 - y / 2, x, y, (c, c * .85), (0, 0, 1.))
-drift("drift_a", [rgb("7A5836"), rgb("94703F"), rgb("66503A")], 7, 2.6); drift("drift_b", [rgb("6B4350"), rgb("7A5836"), rgb("5E4B4C")], 6, 2.2)
+drift("drift_a", [rgb("A07448"), rgb("B98C52"), rgb("876A4C")], 7, 2.6); drift("drift_b", [rgb("8A5868"), rgb("A07448"), rgb("7A6264")], 6, 2.2)
 @kit("bough", False)
 def _(P):
     """A long limb that reaches out over the floor, heavy with leaves and hanging vines. It starts inside a trunk."""
@@ -787,14 +787,14 @@ def ground():
             if L.edge(*p) > 1 or float(L.road(*p)) > 4: break
             path.append(p)
             if k in (4, 8):
-                b = a + g.choice([-1, 1]) * .8; q = [p + np.array([math.cos(b + .2 * j), math.sin(b + .2 * j)]) * 2.6 * j for j in range(5)]; Q = [[*v, float(L.height(*v)) + (.42 if L.road(*v) > 0 else .1)] for v in q]; tube(P, "bark", SICK * 1.05, Q, np.linspace(.42, .06, 5), 6, .1)
-        if len(path) > 3: Q = [[*v, float(L.height(*v)) + (.42 if L.road(*v) > 0 else .14)] for v in path]; tube(P, "bark", SICK * 1.05, Q, np.linspace(.95, .08, len(Q)), 7, .12)
+                b = a + g.choice([-1, 1]) * .8; q = [p + np.array([math.cos(b + .2 * j), math.sin(b + .2 * j)]) * 2.6 * j for j in range(5)]; Q = [[*v, float(L.height(*v)) + (.42 if L.road(*v) > 0 else .1)] for v in q]; tube(P, "root", SICK * 1.05, Q, np.linspace(.42, .06, 5), 6, .1)
+        if len(path) > 3: Q = [[*v, float(L.height(*v)) + (.42 if L.road(*v) > 0 else .14)] for v in path]; tube(P, "root", SICK * 1.05, Q, np.linspace(.95, .08, len(Q)), 7, .12)
     for ax, ay, bx, by in ((46, 4, 50, -60), (70, 0, 82, -78), (40, 34, 12, 88), (62, 46, 34, 98)):
         n = int(math.hypot(bx - ax, by - ay) / 3.4); w0 = g.uniform(0, 6); path = []
         for k in range(n + 1): t = k / n; s_ = math.sin(t * 9 + w0) * 4.5 + math.sin(t * 23 + w0) * 1.5; u = unit(np.array([by - ay, ax - bx, 0.]))[:2]; path.append(np.array([ax + (bx - ax) * t, ay + (by - ay) * t]) + u * s_)
-        up = lambda v: float(L.height(*v)) + (.4 if L.road(*v) > 0 else .14); Q = [[*v, up(v)] for v in path]; tube(P, "bark", SICK * 1.05, Q, np.linspace(1.05, .12, len(Q)) * g.uniform(.8, 1.1), 7, .14); sap = [[v[0], v[1], v[2] + k] for v, k in zip(Q, np.linspace(1.05, .12, len(Q)) * .96)]; [tube(P, "glow", ROT * .7, [np.array(sap[k]) * .75 + np.array(sap[k + 1]) * .25, np.array(sap[k]) * .3 + np.array(sap[k + 1]) * .7], [.13, .05], 4, 0) for k in range(1, len(sap) - 1) if g.random() < .5 and math.hypot(sap[k][0] - 84, sap[k][1] - 28) < 52]
+        up = lambda v: float(L.height(*v)) + (.4 if L.road(*v) > 0 else .14); Q = [[*v, up(v)] for v in path]; tube(P, "root", SICK * 1.05, Q, np.linspace(1.05, .12, len(Q)) * g.uniform(.8, 1.1), 7, .14); sap = [[v[0], v[1], v[2] + k] for v, k in zip(Q, np.linspace(1.05, .12, len(Q)) * .96)]; [tube(P, "glow", ROT * .7, [np.array(sap[k]) * .75 + np.array(sap[k + 1]) * .25, np.array(sap[k]) * .3 + np.array(sap[k + 1]) * .7], [.13, .05], 4, 0) for k in range(1, len(sap) - 1) if g.random() < .5 and math.hypot(sap[k][0] - 84, sap[k][1] - 28) < 52]
         for k in range(2, n - 1, 2):
-            for q in (-1, 1): b = math.atan2(*(path[k + 1] - path[k])[::-1]) + q * g.uniform(.6, 1.1); v = [path[k] + np.array([math.cos(b + .25 * q * j), math.sin(b + .25 * q * j)]) * 1.7 * j for j in range(g.integers(3, 6))]; tube(P, "bark", SICK * 1.3, [[*c_, up(c_)] for c_ in v], np.linspace(.4, .05, len(v)), 5, .12)
+            for q in (-1, 1): b = math.atan2(*(path[k + 1] - path[k])[::-1]) + q * g.uniform(.6, 1.1); v = [path[k] + np.array([math.cos(b + .25 * q * j), math.sin(b + .25 * q * j)]) * 1.7 * j for j in range(g.integers(3, 6))]; tube(P, "root", SICK * 1.3, [[*c_, up(c_)] for c_ in v], np.linspace(.4, .05, len(v)), 5, .12)
     for x, y, a in ((66, -70, 1.1), (44, -58, .2), (80, -54, 2.8)):           # claws dug here: four furrows with soil thrown up beside them
         d, n = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
         for k in range(4):
@@ -999,14 +999,14 @@ def place():
         a = r(0, 6.283); q = foot(a, r(1.0, 1.2)); x, y = math.cos(a) * q, math.sin(a) * q
         if y > 60 and abs(x) < 24: continue
         put("fern" if i % 4 == 0 else "sward_a", x, y, yaw=r(0, 360), scale=r(1.1, 1.9))
-    for x, y, z, a, k in ((62, -124, 46, 44, 1.2), (-107, -62, 50, -86, 1.25)): put("bough", x, y, z, a, k)   # limbs of the old trees, across the open sky
+    for x, y, z, a, k in ((62, -124, 46, 44, 1.2),): put("bough", x, y, z, a, k)   # a limb of an old tree, across the open sky
     for i in range(13): a = i * 1.05; put("bubbles", L.ACID[0] + math.cos(a) * r(3, 17), L.ACID[1] + math.sin(a) * r(3, 17), float(L.height(*L.ACID)) + 1.45, r(0, 360), r(.6, 1.2))
 
-ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Slate", "wood": "Wood", "bark": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Concrete", "leaf": "Concrete",
+ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Slate", "wood": "Wood", "bark": "Wood", "root": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Concrete", "leaf": "Concrete",
           "damp": "Slate", "earth": "Ground", "grass": "Concrete", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "SmoothPlastic", "glass": "Glass", "oil": "SmoothPlastic"}
 ROBLOX |= {"card": "Concrete", "beam": "Wood", "moss": "Grass"}
 # our own painted textures: which one, and how many studs one tile covers
-SKIN = {"stone": ("stone", 12), "pave": ("flag", 21), "damp": ("stone", 14), "rock": ("rock", 24), "wood": ("wood", 7), "beam": ("beam", 7), "bark": ("bark", 9), "earth": ("earth", 13), "grass": ("grass", 9), "leaf": ("leaf", 7), "moss": ("grass", 8), "water": ("ripple", 10), "oil": ("ripple", 16)}
+SKIN = {"stone": ("stone", 12), "pave": ("flag", 21), "damp": ("stone", 14), "rock": ("rock", 24), "wood": ("wood", 7), "beam": ("beam", 7), "bark": ("bark", 9), "root": ("earth", 8), "earth": ("earth", 13), "grass": ("grass", 9), "leaf": ("leaf", 7), "moss": ("grass", 8), "water": ("ripple", 10), "oil": ("ripple", 16)}
 def grain(P):
     """Textures lie on a part from its three sides, so timber is split by the way its grain runs."""
     level = []
