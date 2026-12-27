@@ -30,6 +30,8 @@ local function readMesh(name: string): EditableMesh
 	local b = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".tri", true))
 	local count = buffer.readu32(b, 0)
 	local normals, colors = 4 + count * 36, 4 + count * 72
+	local uvs = colors + count * 9
+	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "out of mesh memory at " .. name)
 	local points: { [string]: number } = {}
@@ -54,6 +56,14 @@ local function readMesh(name: string): EditableMesh
 			local face = mesh:AddTriangle(v[1], v[2], v[3])
 			mesh:SetFaceNormals(face, n)
 			mesh:SetFaceColors(face, c)
+			if cut then
+				local w: { number } = {}
+				for k = 0, 2 do
+					local i = uvs + (t * 3 + k) * 8
+					w[k + 1] = mesh:AddUV(Vector2.new(buffer.readf32(b, i), buffer.readf32(b, i + 4)))
+				end
+				mesh:SetFaceUVs(face, w)
+			end
 		end
 	end
 	return mesh
@@ -160,6 +170,12 @@ for _, info in scene.parts do
 			or mat == "damp"
 			or info.piece == "ground"
 		)
+		if mat == "card" then
+			made.DoubleSided = true
+			local s = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = image("card", SHADE) })
+			s.AlphaMode = Enum.AlphaMode.Transparency
+			s.Parent = made
+		end
 		first[info.mesh] = made
 		task.wait()
 	end
@@ -175,7 +191,8 @@ for _, info in scene.parts do
 		p.CastShadow = false
 	end
 	if
-		mat == "leaf" and (string.find(info.piece, "tree") or string.find(info.piece, "^pine") or info.piece == "giant")
+		(mat == "leaf" or mat == "card")
+		and (string.find(info.piece, "tree") or string.find(info.piece, "^pine") or info.piece == "giant")
 	then
 		local lands = p.Position - SUN * (p.Position.Y / SUN.Y)
 		local reach = 55 + math.max(p.Size.X, p.Size.Z) / 2
@@ -346,10 +363,11 @@ local function anchor(at: Vector3, size: Vector3?): Part
 		CFrame = CFrame.new(at),
 	}, air)
 end
+local PALE = Color3.fromRGB(206, 232, 226)
 local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
 for _, l in scene.lights do
 	fx("PointLight", {
-		Color = if l.kind == "warm" then WARM else SICK,
+		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
 		Range = l.range,
 		Brightness = l.strong,
 		Shadows = false,

@@ -42,7 +42,7 @@ def stone(g):
     return mix(C, tint(.62 + .4 * f, (.9, 1.02, .84)), np.clip(noise(g, 18) * 3 - 2.05, 0, 1) * .7), f * .6 - crack * .8 - chip * .5
 def bark(g):
     """Deep grooves that run up the trunk, plates between them, moss on some."""
-    e, cell = cells(g, 70, 4.2, 26); groove = np.clip(1 - e / 13, 0, 1); f = strokes(g, .45 + .35 * (cell - .5) + .4 * (noise(g, 5, (1, 7)) - .5), 5200, 46, 6, 90, 7, .1); v = (.5 + .72 * f) * (1 - .72 * groove ** 1.3) + .22 * np.clip(shift(groove, 5, 0) - groove, 0, 1)
+    e, cell = cells(g, 90, 7.5, 20); groove = np.clip(1 - e / 17, 0, 1); f = strokes(g, .45 + .35 * (cell - .5) + .4 * (noise(g, 5, (1, 7)) - .5), 5200, 46, 6, 90, 7, .1); v = (.5 + .72 * f) * (1 - .72 * groove ** 1.3) + .22 * np.clip(shift(groove, 5, 0) - groove, 0, 1)
     C = tint(v, (1.02, 1, .98)); return mix(C, tint(.45 + .6 * f, (.85, 1.02, .8)), np.clip(noise(g, 24) * 3.4 - 2.3, 0, 1) * .75), f * .5 - groove
 def wood(g):
     """Old timber: long grain, knots, splits, gray weathered patches. The grain runs up the picture."""
@@ -85,6 +85,26 @@ def ripple(g):
     e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .5 * line, (.97, 1, 1.02)), f * .4 + line * .2
 
 ALL = dict(rock=(rock, 1.5), stone=(stone, 1.6), bark=(bark, 3.), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
+def cutouts(g):
+    """Four cut-outs with clear edges: two sprays of leaves, hanging ivy, and a fringe of moss."""
+    M = N * 2; im = Image.new("RGBA", (M * 2, M * 2), (150, 172, 146, 0)); d = ImageDraw.Draw(im); f = lambda v, t=(.96, 1, .93): tuple(int(np.clip(v * k, 0, 1) * 255) for k in t) + (255,)
+    def one(x, y, a, L, w, v):                               # a leaf: a light half, a darker half, a vein
+        c, s = math.cos(a), math.sin(a); q = lambda u, k: (x + c * u * L - s * k * L, y + s * u * L + c * k * L); t = [(.96, 1, .93), (1.01, 1, .87), (.9, .99, .96)][g.integers(3)]
+        d.polygon([q(0, 0), q(.3, -w), q(.68, -w * .8), q(1, 0)], fill=f(v * 1.1, t)); d.polygon([q(0, 0), q(.3, w), q(.68, w * .8), q(1, 0)], fill=f(v * .84, t)); d.line([q(0, 0), q(.95, 0)], fill=f(v * .62, t), width=4)
+    for ox, n, L0 in ((0, 300, .1), (M, 170, .14)):          # sprays, dark in the heart and light at the tips
+        for k in range(n):
+            t = k / n; a = g.random() * 6.283; R = M * .47 * (1 - t) ** .6 * g.uniform(.6, 1.04) * (1 + .22 * math.sin(a * 5 + ox)); L = M * L0 * g.uniform(.75, 1.15); x, y = ox + M / 2 + math.cos(a) * R * .82, M / 2 + math.sin(a) * R * .82; L = min(L, (M * .49 - R * .82)); one(x, y, a + g.normal() * .55, L, .27, .56 + .3 * t + g.normal() * .08)
+    for k in range(5):                                       # ivy
+        x = M * (.14 + .18 * k) + g.normal() * 12; end = M * g.uniform(.55, .95); y = 6.; px = x; way = g.normal() * .2
+        while y < end:
+            nx = px + way * 26 + g.normal() * 5; way = way * .8 - (px - x) * .003 + g.normal() * .12; d.line([(px, M + y), (nx, M + y + 26)], fill=f(.42), width=max(3, int(9 * (1 - y / end)))); L = M * .085 * (1.15 - .6 * y / end)
+            for q in (-1, 1): one(nx, M + y + g.uniform(0, 20), 1.57 + q * g.uniform(.5, 1.3), L * g.uniform(.8, 1.25), .34, .62 + .3 * g.random())
+            px = nx; y += 26
+    drop = [M * (.16 + .5 * abs(math.sin(x * .021 + 1) * math.sin(x * .0083)) + g.uniform(0, .16)) for x in range(0, M, 6)]
+    for k in range(5200):                                    # moss: short strokes, thick on top, thinning into drips
+        i = g.integers(4, len(drop) - 4); y = (g.random() ** 1.3) * drop[i] * min(1, i / 14, (len(drop) - i) / 14); x = M + i * 6 + g.normal() * 5; L = g.uniform(34, 84); w = g.uniform(5, 11); lean = g.normal() * 9; d.polygon([(x - w, M + y + 4), (x + w, M + y + 4), (x + lean, M + y + L)], fill=f(.92 - .42 * y / (M * .7) + g.normal() * .09, [(.96, 1, .9), (1.03, 1, .8)][k % 2]))
+    a = np.asarray(im.resize((M, M), Image.LANCZOS)) / 255.; a = np.asarray(im.convert("RGBa").resize((M, M), Image.BOX).convert("RGBA")) / 255.; rgb_ = np.where(a[..., 3:] > .02, a[..., :3], np.array([.6, .68, .58])); return np.concatenate([rgb_, a[..., 3:]], -1)
+
 def write(out="out"):
     os.makedirs(out, exist_ok=True); sheet = Image.new("RGB", (N * 5, N * 4))
     for i, (name, (f, deep)) in enumerate(ALL.items()):
@@ -93,6 +113,8 @@ def write(out="out"):
         for tag, a in (("", C), ("_n", n)):
             with open(f"{out}/{name}{tag}.rgba", "wb") as o: o.write(np.uint32([N, N]).tobytes()); o.write(np.uint8(np.concatenate([a, np.ones((N, N, 1))], -1) * 255).tobytes())
         sheet.paste(Image.fromarray(np.uint8(C * 255)), (N * (i % 5), N * (i // 5))); sheet.paste(Image.fromarray(np.uint8(n * 255)), (N * (i % 5), N * (i // 5 + 2)))
+    c = cutouts(np.random.default_rng(5))
+    with open(f"{out}/card.rgba", "wb") as o: o.write(np.uint32(c.shape[1::-1]).tobytes()); o.write(np.uint8(np.clip(c, 0, 1) * 255).tobytes())
     for name, v in (("rough", 215), ("wet", 120)):
         with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32([8, 8]).tobytes()); o.write(np.full((8, 8, 4), [v, v, v, 255], np.uint8).tobytes())
     return sheet
