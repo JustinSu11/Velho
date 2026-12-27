@@ -53,6 +53,8 @@ local function toner(name: string): ((number) -> Color3)?
 		return between(20, 50, Color3.new(0.5, 0.52, 0.56), Color3.new(1, 1, 1))
 	elseif string.find(name, "^warden.*_stone") then
 		return between(12, 34, Color3.new(0.84, 0.74, 0.62), Color3.new(0.85, 0.85, 0.85))
+	elseif string.find(name, "^drift") then -- fallen leaves get only the bluish shade, which turns them black and green
+		return between(0, 1, Color3.new(1.6, 1.15, 0.6), Color3.new(1.6, 1.15, 0.6))
 	end
 	return nil
 end
@@ -608,7 +610,12 @@ for _, e in
 		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
 	}
 do
-	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM then 8 else 3 })
+	aim(
+		e[1],
+		e[2],
+		"Rim",
+		{ Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM and e[1].X < 0 then 8 else 3 }
+	)
 end
 -- the giant you see when you look back from the gate
 aim(
@@ -779,7 +786,7 @@ end
 local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.38, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -150), 170, 190, 0.52, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
