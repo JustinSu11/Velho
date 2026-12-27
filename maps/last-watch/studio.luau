@@ -30,6 +30,8 @@ local function readMesh(name: string): EditableMesh
 	local b = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".tri", true))
 	local count = buffer.readu32(b, 0)
 	local normals, colors = 4 + count * 36, 4 + count * 72
+	local uvs = colors + count * 9
+	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "out of mesh memory at " .. name)
 	local points: { [string]: number } = {}
@@ -54,6 +56,14 @@ local function readMesh(name: string): EditableMesh
 			local face = mesh:AddTriangle(v[1], v[2], v[3])
 			mesh:SetFaceNormals(face, n)
 			mesh:SetFaceColors(face, c)
+			if cut then
+				local w: { number } = {}
+				for k = 0, 2 do
+					local i = uvs + (t * 3 + k) * 8
+					w[k + 1] = mesh:AddUV(Vector2.new(buffer.readf32(b, i), buffer.readf32(b, i + 4)))
+				end
+				mesh:SetFaceUVs(face, w)
+			end
 		end
 	end
 	return mesh
@@ -63,6 +73,16 @@ end
 local MaterialService = game:GetService("MaterialService")
 local SHADE = 0.9 -- the color textures times this, or surfaces come out brighter than their painted colors
 local images: { [string]: Content } = {}
+local function drawn(size: Vector2, pixels: buffer): Content
+	local img = AssetService:CreateEditableImage({ Size = size })
+	assert(img, "out of image memory")
+	img:WritePixelsBuffer(Vector2.zero, size, pixels)
+	-- a variant takes the image itself without an error, but then draws nothing
+	local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(img))
+	assert(ok == Enum.CreateContentResult.Success, "image content")
+	img:Destroy()
+	return content
+end
 local function image(name: string, shade: number?): Content
 	if not images[name] then
 		local raw = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".rgba", true))
@@ -76,17 +96,16 @@ local function image(name: string, shade: number?): Content
 				end
 			end
 		end
-		local img = AssetService:CreateEditableImage({ Size = size })
-		assert(img, "out of image memory at " .. name)
-		img:WritePixelsBuffer(Vector2.zero, size, pixels)
-		-- a variant takes the image itself without an error, but then draws nothing
-		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(img))
-		assert(ok == Enum.CreateContentResult.Success, "content: " .. name)
-		img:Destroy()
-		images[name] = content
+		images[name] = drawn(size, pixels)
 	end
 	return images[name]
 end
+-- Mirror smooth: the sun's shine shrinks to a point. Any rougher and it covers sunlit water and oil in cream.
+local still = buffer.create(16 * 16 * 4)
+for i = 3, buffer.len(still) - 1, 4 do
+	buffer.writeu8(still, i, 255)
+end
+local STILL = drawn(Vector2.new(16, 16), still)
 for mat, skin in scene.skins do
 	local name = "LastWatch_" .. mat
 	local old = MaterialService:FindFirstChild(name)
@@ -100,7 +119,7 @@ for mat, skin in scene.skins do
 	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
 	if skin[1] ~= "leaf" then -- with a roughness map, sunlit leaf edges burn out to white
-		v.RoughnessMapContent = image(if skin[1] == "ripple" then "wet" else "rough")
+		v.RoughnessMapContent = if skin[1] == "ripple" then STILL else image("rough")
 	end
 	v.Parent = MaterialService
 end
@@ -113,6 +132,12 @@ local DIM: { [string]: Color3 } = {
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
 local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
+Lighting.ClockTime = 10.6
+Lighting.GeographicLatitude = -28
+local SUN = Lighting:GetSunDirection()
+-- Tree crowns cast shadows, or the sun leaks through and leaves white slivers on the edges behind them.
+-- Only these let it through, where their shadow would fall on the middle.
+local OPEN: { [string]: boolean } = { tree_a = true, giant = true }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -145,6 +170,12 @@ for _, info in scene.parts do
 			or mat == "damp"
 			or info.piece == "ground"
 		)
+		if mat == "card" then
+			made.DoubleSided = true
+			local s = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = image("card", SHADE) })
+			s.AlphaMode = Enum.AlphaMode.Transparency
+			s.Parent = made
+		end
 		first[info.mesh] = made
 		task.wait()
 	end
@@ -158,6 +189,13 @@ for _, info in scene.parts do
 	local far = info.pos[1] ^ 2 + info.pos[3] ^ 2 > 150 ^ 2 or info.piece == "giant"
 	if far or string.find(info.piece, "^grass") or info.piece == "flowers" or info.piece == "fern" then
 		p.CastShadow = false
+	end
+	if
+		(mat == "leaf" or mat == "card") and (string.find(info.piece, "tree") or string.find(info.piece, "^pine") or info.piece == "giant")
+	then
+		local lands = p.Position - SUN * (p.Position.Y / SUN.Y)
+		local reach = 55 + math.max(p.Size.X, p.Size.Z) / 2
+		p.CastShadow = not (far and OPEN[info.piece] and Vector2.new(lands.X, lands.Z).Magnitude < reach)
 	end
 	p.Parent = art
 end
@@ -247,11 +285,9 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.ClockTime = 10.6
-L.GeographicLatitude = -28
 L.Brightness = 2.6
-L.Ambient = Color3.fromRGB(88, 112, 120)
-L.OutdoorAmbient = Color3.fromRGB(118, 148, 152)
+L.Ambient = Color3.fromRGB(102, 124, 132)
+L.OutdoorAmbient = Color3.fromRGB(126, 154, 158)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -308,7 +344,7 @@ do
 	sky.Anchored, sky.CanCollide, sky.CanQuery, sky.CanTouch, sky.CastShadow = true, false, false, false, false
 	sky.DoubleSided = true
 	sky.Material = Enum.Material.Neon
-	sky.Color = Color3.new(1, 1, 1)
+	sky.Color = Color3.fromRGB(120, 120, 120) -- from the air, with little fog, full color glares
 	sky.Position = Vector3.new(0, 90, 0)
 	sky.Parent = root
 end
@@ -326,10 +362,11 @@ local function anchor(at: Vector3, size: Vector3?): Part
 		CFrame = CFrame.new(at),
 	}, air)
 end
+local PALE = Color3.fromRGB(206, 232, 226)
 local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
 for _, l in scene.lights do
 	fx("PointLight", {
-		Color = if l.kind == "warm" then WARM else SICK,
+		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
 		Range = l.range,
 		Brightness = l.strong,
 		Shadows = false,
@@ -433,32 +470,41 @@ for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110
 	}, anchor(Vector3.new(m[1], 1.5, m[2]), Vector3.new(m[3], 2, m[4])))
 end
 
--- sun shafts: thin layers of growing width, so the edge is soft
+-- sun shafts: one beam each, its texture fades to nothing at both sides
+local fade = buffer.create(128 * 4 * 4)
+for y = 0, 3 do
+	for x = 0, 127 do
+		local side = (x - 63.5) / 64
+		buffer.writeu32(fade, (y * 128 + x) * 4, 0xFFFFFF)
+		buffer.writeu8(fade, (y * 128 + x) * 4 + 3, (1 - side * side) ^ 3 * 255)
+	end
+end
+local SOFT = drawn(Vector2.new(128, 4), fade)
 for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { 0, -4, 34 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
-	local a0, a1 = fx("Attachment", {}, top), fx("Attachment", {}, foot)
-	for layer = 1, 20 do
-		-- every layer fades a little differently, or their steps line up as stripes
-		local thin = 0.97 + 0.02 * (layer * 7 % 20) / 20
-		fx("Beam", {
-			Attachment0 = a0,
-			Attachment1 = a1,
-			Width0 = sh[3] * 0.8 * layer / 20,
-			Width1 = sh[3] * 1.6 * layer / 20,
-			FaceCamera = true,
-			LightEmission = 0.5,
-			LightInfluence = 0,
-			Color = ColorSequence.new(Color3.fromRGB(255, 244, 206)),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 1),
-				NumberSequenceKeypoint.new(0.55, thin),
-				NumberSequenceKeypoint.new(0.8, thin + 0.002),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, top)
-	end
+	fx("Beam", {
+		Attachment0 = fx("Attachment", {}, top),
+		Attachment1 = fx("Attachment", {}, foot),
+		Width0 = sh[3] * 0.8,
+		Width1 = sh[3] * 1.6,
+		Segments = 20, -- with one, it only knows the clear ends and stays invisible
+		FaceCamera = true,
+		LightEmission = 0.5,
+		LightInfluence = 0,
+		TextureContent = SOFT,
+		TextureMode = Enum.TextureMode.Stretch,
+		TextureLength = 1,
+		TextureSpeed = 0,
+		Color = ColorSequence.new(Color3.fromRGB(255, 244, 206)),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 1),
+			NumberSequenceKeypoint.new(0.55, 0.66),
+			NumberSequenceKeypoint.new(0.8, 0.74),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, top)
 end
 
 local cam = workspace.CurrentCamera

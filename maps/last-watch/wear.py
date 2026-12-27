@@ -4,8 +4,7 @@ import math
 from collections import defaultdict
 import numpy as np
 from scipy.spatial import ConvexHull
-from solid import ico, unit
-BALL = ico(0)
+from solid import card, unit
 
 def clip(poly, n, d):
     """Keep the part of a flat polygon where p . n <= d."""
@@ -113,25 +112,23 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
             for _ in range(min(int(A * .16 + r(0, 1)), 4)): dab(f, spot(f), way, r(1.2, 4.5) * s, r(.07, .2) * s, [.55, .7, 1.22][rng.integers(3)], .03)
             continue
         big = 1 if A < 60 else 1.7                           # brush marks, larger on larger faces
-        for _ in range(min(int(A * (.004 if layers else .035) + r(0, 1)), 3 if layers else 6)): dab(f, spot(f), unit(np.array([1., r(-.35, .35)])), r(.8, 3) * big * s, r(.25, .8) * big * s, [.84, .9, 1.1, 1.16][rng.integers(4)], .07)
+        for _ in range(min(int(A * (.004 if layers else .006) + r(0, 1)), 3 if layers else 6)): dab(f, spot(f), unit(np.array([1., r(-.35, .35)])), r(.8, 3) * big * s, r(.25, .8) * big * s, [.84, .9, 1.1, 1.16][rng.integers(4)], .07)
         if A > 6 and r(0, 1) < (.3 if layers else .15):      # a crack that starts at an edge and thins out
             p = f.poly[rng.integers(len(f.poly))]; aim = unit(spot(f) - p); wide = r(.12, .26) * big * s
             for k in range(rng.integers(3, 6)):
                 step = unit(aim + rng.normal(size=2) * .45) * r(.7, 1.8) * big * s; side = np.array([-step[1], step[0]]) / np.linalg.norm(step); w2 = wide * .68
                 q = np.array([p + side * wide / 2, p - side * wide / 2, p + step - side * w2 / 2, p + step + side * w2 / 2]); h = ConvexHull(q, qhull_options="QJ"); lay(f, q[h.vertices], .5, .11); p, wide = p + step, w2
-    done = set(); soft_tris, soft_nor, soft_cols = [], [], []
+    done = set()
     for a, b, k in beside:                                   # moss hangs over the edge in ragged tongues
         f, m = F[owner[a]], F[owner[b]]
         if (owner[a], k) in done or green(f.color) or not green(m.color) or abs(f.n[2]) > .8 or f.area * scale * scale < 2 or m.color.mean() < .24: continue
         done.add((owner[a], k)); e = [((np.array(p) / 2000 - f.o) @ f.u, (np.array(p) / 2000 - f.o) @ f.v) for p in k]
         if len(e) < 2: continue
-        e = np.array(e); L = np.linalg.norm(e[1] - e[0]); n = max(1, int(L / s / (5.5 if layers else 1.5))); 
+        e = np.array(e); L = np.linalg.norm(e[1] - e[0]); n = max(1, int(L / s / (5 if layers else 2.6))); 
         if n > 40: n = 40
-        for i in range(n):
-            if r(0, 1) < .22: continue
-            q = e[0] + (e[1] - e[0]) * (i + r(.1, .9)) / n; big = r(.5, 1.25) * s * (2.1 if layers else 1); c = f.o + q[0] * f.u + q[1] * f.v
-            for k in range(1 + int(r(0, 2.4))):              # a cushion, then smaller ones that drip down from it
-                V = BALL * [1.25, 1, .72] * big * (.72 ** k) + c + f.n * .12 * big - [0, 0, k * big * .62] + f.u * rng.uniform(-.3, .3) * big * k
-                n_ = unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])); soft = unit(n_[:, None] * .45 + unit(BALL) * .55); soft_tris.append(V); soft_nor.append(soft); soft_cols.append(m.color * (1.02 + .4 * soft[..., 2:]) * r(.88, 1.08))
-    if soft_tris: P.g[mat].append(tuple(np.concatenate(v) for v in (soft_tris, soft_nor, [np.clip(c, 0, 1) for c in soft_cols])))
+        for i in range(n):                                   # a ragged fringe that starts on top and hangs down, now and then with a long strand
+            wide = L / n * 1.45; tall = wide * r(.55, 1.05) * (.8 if layers else 1); q = e[0] + (e[1] - e[0]) * (i - .22) / n; along = unit(e[1] - e[0]); way = along[0] * f.u + along[1] * f.v; fall = -unit(f.v - way * (f.v @ way) * .4); c = f.o + q[0] * f.u + q[1] * f.v + f.n * r(.1, .2) * s
+            if way @ np.cross(fall, f.n) < 0: c = c + way * wide; way = -way
+            tone = m.color * r(.95, 1.25); card(P, "fringe", c - fall * tall * .14, way * wide, fall * tall, (tone * 1.12, tone * .8), unit(f.n + [0, 0, .5]))
+            if r(0, 1) < (.2 if layers else .16) and L > 1.2 * s: k = r(2.2, 4) * s * (2 if layers else 1); card(P, "strand", c + f.n * .1 * s, way * k * .55, fall * k * r(1, 1.6), (tone, tone * .75), unit(f.n + [0, 0, .5]))
     if tris: P.g[mat].append((np.array(tris), np.array(nor), np.clip(cols, 0, 1)))
