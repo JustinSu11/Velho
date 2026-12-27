@@ -451,16 +451,16 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 3
-L.Ambient = Color3.fromRGB(116, 134, 158)
-L.OutdoorAmbient = Color3.fromRGB(112, 138, 166)
-L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
+L.Brightness = 1.2
+L.Ambient = Color3.fromRGB(92, 110, 140)
+L.OutdoorAmbient = Color3.fromRGB(97, 120, 154)
+L.ColorShift_Top = Color3.fromRGB(130, 160, 205) -- dusk: what warmth there is comes from the lamps
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(104, 134, 148) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(80, 108, 126) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
@@ -473,7 +473,7 @@ for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
 end
 fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.14, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.16, TintColor = Color3.fromRGB(248, 252, 255) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
@@ -544,6 +544,8 @@ for _, l in scene.lights do
 		strong *= 1.5
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
+	elseif l.range == 14 then -- the lanterns along the way
+		strong *= 1.5
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
@@ -574,9 +576,9 @@ for _, info in scene.parts do
 		lamp.Name = "Pool"
 		fx("SpotLight", {
 			Color = WARM,
-			Range = 16,
+			Range = 20,
 			Angle = 110,
-			Brightness = 5,
+			Brightness = 7,
 			Face = Enum.NormalId.Bottom,
 			Shadows = false,
 		}, lamp)
@@ -754,10 +756,10 @@ for _, sh in { { 66, 58, 22, 0.74, 80 }, { -37, -8, 11, 0.7, 40 } } do
 	if sh[5] > 0 then -- the faint pool of light where it lands
 		local at = Vector3.new(sh[1], 24, sh[2])
 		aim(at, at - Vector3.yAxis + Vector3.zAxis * 0.01, "Landing", {
-			Color = Color3.fromRGB(255, 244, 206),
+			Color = Color3.fromRGB(200, 220, 240),
 			Range = 40,
 			Angle = sh[5],
-			Brightness = 2,
+			Brightness = 1,
 		})
 	end
 	fx("Beam", {

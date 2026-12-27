@@ -1,6 +1,7 @@
 """The shapes of cliffs, boulders and giants, as solid blocks in a grid of cells. bake.py turns them into meshes with pictures."""
 import math
 import numpy as np
+from scipy import ndimage as nd
 import solid as S
 from bake import Grid, planes, solid
 
@@ -25,10 +26,14 @@ def boulder(parts, v):
         G.facet(1.9, .26, 3); G.f += .04 * G.noise(1.6, 1); return G
     return make
 
-def carved(P, mats, v, melt=.6, wide=2., deep=.12, soft=0.):
+def carved(P, mats, v, melt=.6, wide=2., deep=.12, blocks=None):
     """Take parts out of a piece and hew them into one stone."""
     T, C = (np.concatenate([l[i] for m in mats for l in P.g.get(m, [])]) for i in (0, 2)); cut = np.concatenate([l[0] for l in P.g["cut"]]) if "cut" in P.g else None
     for m in (*mats, "cut"): P.g.pop(m, None)
     def make(rng):
-        G = solid(T, C, v, melt, cut); G.facet(wide, deep, 5); G.f += soft * G.noise(wide * 2, 1); return G
-    return make, T.round(3).tobytes() + C.round(2).tobytes() + (b"" if cut is None else cut.round(3).tobytes()) + repr((v, melt, wide, deep, soft)).encode()
+        G = solid(T, C, v, melt, cut); G.facet(wide, deep, 5); G.facet(wide * 2.4, deep * 1.7, 6)
+        if blocks:                                           # cut blocks that have shifted over the ages: some stand out, some sank, a few lost a corner
+            hh, ww = blocks; x = np.where(np.abs(G.f) < 6 * v); p = np.stack([G.ax[i][x[i]] for i in range(3)], -1); g = np.gradient(nd.gaussian_filter(G.f, 2)); side = np.abs(g[0][x]) > np.abs(g[1][x]); row = np.floor(p[:, 2] / hh); a = np.where(side, p[:, 1], p[:, 0]) / ww + (row % 2) * .5 + .13 * np.sin(row * 7.3); luck = np.sin(row * 12.9898 + np.floor(a) * 78.233 + side * 37.7) * 43758.5453; luck -= np.floor(luck)
+            edge = np.minimum(.5 - np.abs(p[:, 2] / hh - row - .5), (.5 - np.abs(a - np.floor(a) - .5)) * ww / hh) * hh; G.f[x] += (luck - .5) * .42 + .22 * np.clip(1 - edge / .28, 0, 1) + (luck > .9) * .5 * np.clip(1 - edge / 1.1, 0, 1); G.f = nd.gaussian_filter(G.f, .5)
+        return G
+    return make, T.round(3).tobytes() + C.round(2).tobytes() + (b"" if cut is None else cut.round(3).tobytes()) + repr((v, melt, wide, deep, blocks, 2)).encode()
