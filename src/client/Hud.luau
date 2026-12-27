@@ -1,5 +1,7 @@
 --!nonstrict
 -- Everything on screen: bars, wand slots, and the reward / wand / end panels.
+local GuiService = game:GetService("GuiService")
+local Input = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Wand = require(game:GetService("ReplicatedStorage").Game.Wand)
 local Hud = {}
@@ -12,6 +14,45 @@ local MOVE = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local gui: ScreenGui
 local scales = {}
 local ui = {} :: any
+
+local function gamepad()
+	return Input.PreferredInput == Enum.PreferredInput.Gamepad
+end
+
+local function keyLabel(code: Enum.KeyCode, fallback: string)
+	local label = Input:GetStringForKeyCode(code):gsub("^Button", "")
+	return if label == "" then fallback else label
+end
+
+local function controls()
+	if gamepad() then
+		return {
+			cast = keyLabel(Enum.KeyCode.ButtonR2, "R2"),
+			hover = keyLabel(Enum.KeyCode.ButtonA, "A"),
+			swap = keyLabel(Enum.KeyCode.ButtonY, "Y"),
+			use = keyLabel(Enum.KeyCode.ButtonX, "X"),
+		}
+	elseif Input.TouchEnabled then
+		return { touch = true, cast = "Cast", hover = "Jump", swap = "Swap", use = "Use" }
+	end
+	return { cast = "Click", hover = "Space", swap = "1 / 2", use = "E" }
+end
+
+local keys = controls()
+local function swapHint()
+	return if keys.touch then "Tap Swap" else keys.swap .. " to swap"
+end
+function Hud.controls()
+	return keys
+end
+
+-- Give the D-pad a starting point, even when the controller joins mid-menu.
+local function focus(button: GuiButton)
+	ui.focus = button
+	if gamepad() then
+		GuiService.SelectedObject = button
+	end
+end
 
 local function make(class: string, parent: Instance?, props): any
 	local o = Instance.new(class) :: any
@@ -117,6 +158,66 @@ local function card(parent, id: any, size: UDim2, detail: boolean)
 	return b
 end
 
+-- Anchor to the HUD safe area. Roblox's built-in jump target occupies
+-- the lower right corner and grows from 70 to 120 pixels on tablets.
+function Hud.touch(cast, use, swap)
+	local function action(name: string, hold)
+		local b = make("TextButton", ui.actions, {
+			Name = name,
+			Text = name,
+			TextSize = 16,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = if name == "Cast" then INK else TEXT,
+			BackgroundColor3 = if name == "Cast" then GOLD else PANEL,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Selectable = false,
+		})
+		round(b, 64)
+		if not hold then
+			b.Activated:Connect(swap)
+			return b
+		end
+		-- Follow this finger until release, even if it slides outside the button.
+		local finger: InputObject? = nil
+		b.InputBegan:Connect(function(input: InputObject)
+			if
+				input.UserInputType ~= Enum.UserInputType.Touch
+				or input.UserInputState ~= Enum.UserInputState.Begin
+				or finger
+			then
+				return
+			end
+			finger = input
+			local connection: RBXScriptConnection
+			connection = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				local state = input.UserInputState
+				if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+					connection:Disconnect()
+					finger = nil
+					hold(name, state)
+				end
+			end)
+			hold(name, Enum.UserInputState.Begin)
+		end)
+		return b
+	end
+
+	local shoot, change, interact = action("Cast", cast), action("Swap", nil), action("Use", use)
+	local function layout()
+		local v = gui.AbsoluteSize
+		local small = math.min(v.X, v.Y) <= 500
+		local d = if small then 60 else 82
+		for _, b in { shoot, change, interact } do
+			b.Size = UDim2.fromOffset(d, d)
+		end
+		shoot.Position = if small then UDim2.new(1, -136, 1, -55) else UDim2.new(1, -222, 1, -136)
+		change.Position = if small then UDim2.new(1, -136, 1, -128) else UDim2.new(1, -222, 1, -236)
+		interact.Position = if small then UDim2.new(1, -60, 1, -128) else UDim2.new(1, -118, 1, -262)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+end
+
 function Hud.start(playerGui: Instance)
 	gui = make(
 		"ScreenGui",
@@ -185,7 +286,14 @@ function Hud.start(playerGui: Instance)
 		ZIndex = 0,
 	})
 	local cover, offset = UDim2.new(1, 0, 1, 80), UDim2.fromOffset(0, -60)
+	ui.actions = make("Frame", gui, {
+		Name = "Actions",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = Input.TouchEnabled == true and not gamepad(),
+	})
 	ui.shade = make("TextButton", gui, {
+		Selectable = false,
 		Size = cover,
 		Position = offset,
 		BackgroundColor3 = INK,
@@ -198,6 +306,8 @@ function Hud.start(playerGui: Instance)
 	})
 	ui.panel = group("Panel", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(880, 456))
 	ui.panel.ZIndex = 6
+	ui.panel.SelectionGroup = true
+	ui.panel.Visible = false
 	ui.black = make(
 		"Frame",
 		gui,
@@ -205,15 +315,57 @@ function Hud.start(playerGui: Instance)
 	)
 
 	local function rescale()
-		local v = (workspace.CurrentCamera :: Camera).ViewportSize
+		local v = gui.AbsoluteSize
+		if not v or v.X <= 0 or v.Y <= 0 then
+			v = (workspace.CurrentCamera :: Camera).ViewportSize
+		end
 		local s = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.7, 1.6)
 		for _, u in scales do
 			u.Scale = s
 		end
-		ui.hintBox.Position = UDim2.new(0.5, 0, 1, -math.ceil(96 * s) - 18) -- always just above the wand
+		-- Core UI and notches can leave less space than the camera's viewport.
+		ui.panel.UIScale.Scale = math.min(s, (v.X - 8) / 880, (v.Y - 8) / 456)
+		local compact = v.X < 760
+		ui.top.Position = if compact then UDim2.new(0.5, 65, 0, 12) else UDim2.new(0.5, 0, 0, 12)
+		ui.perfBox.Position = UDim2.new(1, -12, 0, if compact then 56 else 12)
+		local safe = if Input.TouchEnabled then (if math.min(v.X, v.Y) <= 500 then 172 else 270) else 12
+		local width = math.max(224, v.X - 2 * safe)
+		ui.hintBox.Size = UDim2.fromOffset(math.min(620, width / s), 54)
+		ui.rescue.Position = UDim2.fromOffset(0, 0)
+		ui.rescue.Size = UDim2.fromScale(1, 1)
+		ui.wand.UIScale.Scale = math.min(s, width / math.max(1, ui.wandWidth or 1))
+		ui.hintBox.Position = UDim2.new(0.5, 0, 1, -math.ceil(96 * ui.wand.UIScale.Scale) - 18) -- always just above the wand
 	end
-	(workspace.CurrentCamera :: Camera):GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+	ui.rescale = rescale
 	rescale()
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		keys = controls()
+		if ui.liveHint then
+			ui.hint.Text = ui.liveHint()
+		end
+		ui.actions.Visible = Input.TouchEnabled == true and not gamepad() and not ui.panel.Visible
+		if ui.focus then
+			if gamepad() then
+				GuiService.SelectedObject = ui.focus
+			else
+				-- Preserve the last D-pad choice, including a card nested in a row.
+				-- A player switching back must not accidentally choose Keep climbing.
+				local selected = GuiService.SelectedObject
+				local ancestor = selected
+				while ancestor and ancestor ~= ui.panel do
+					ancestor = ancestor.Parent
+				end
+				if ancestor == ui.panel then
+					ui.focus = selected
+					GuiService.SelectedObject = nil
+				end
+			end
+		end
+		if ui.swap then
+			ui.swap.Text = ui.wandName .. swapHint()
+		end
+	end)
 end
 
 function Hud.vitals(body, mana: number, maxMana: number, hover: number, stain: string, tint: Color3)
@@ -227,8 +379,11 @@ end
 function Hud.room(title: string, sub: string)
 	ui.room.Text, ui.left.Text = title, sub
 end
-function Hud.hint(s: string)
-	ui.hint.Text = s
+-- Re-render only the current hint on a device switch. A stale tutorial
+-- must never replace a newer rescue, reward or spectator message.
+function Hud.hint(s: string | (() -> string))
+	ui.liveHint = if type(s) == "function" then s else nil
+	ui.hint.Text = if type(s) == "function" then s() else s
 end
 function Hud.perf(s: string)
 	ui.perf.Text = s
@@ -281,10 +436,13 @@ function Hud.wand(wands, active: number)
 	end
 	local w = wands[active]
 	local n = #w.cards
+	ui.wandWidth = n * 74
+	ui.rescale()
 	for i, id in w.cards do
 		local b = card(ui.wand, id, UDim2.fromOffset(68, 68), false)
 		b.Position = UDim2.new(0.5, (i - 1 - n / 2) * 74 + 3, 1, -70)
 		b.Active = false
+		b.Selectable = false
 		b.AutoButtonColor = false
 		b.Name = "Slot" .. i
 		if i == w.pointer then
@@ -292,9 +450,10 @@ function Hud.wand(wands, active: number)
 			b.UIStroke.Thickness = 4
 		end
 	end
-	text(
+	ui.wandName = "Wand " .. active .. " of " .. #wands .. "   /   "
+	ui.swap = text(
 		ui.wand,
-		"Wand " .. active .. " of " .. #wands .. "  (1 / 2 to swap)",
+		ui.wandName .. swapHint(),
 		14,
 		{ Size = UDim2.new(1, 0, 0, 18), TextColor3 = DIM, TextStrokeTransparency = 0.5 }
 	)
@@ -319,6 +478,16 @@ local function playHud(on: boolean)
 		o.Visible = on
 	end
 	ui.shade.Visible, ui.panel.Visible = not on, not on
+	ui.actions.Visible = on and Input.TouchEnabled == true and not gamepad()
+	if Input.TouchEnabled then
+		GuiService.TouchControlsEnabled = on
+	end
+	if on and ui.focus then
+		if GuiService.SelectedObject then
+			GuiService.SelectedObject = nil
+		end
+		ui.focus = nil
+	end
 end
 
 local function open(title: string, sub: string)
@@ -362,6 +531,9 @@ function Hud.reward(ids: { string }, picked: (string) -> ())
 	local done = false
 	for i, id in ids do
 		local b = card(ui.panel, id, UDim2.fromOffset(250, 190), true)
+		if i == 1 then
+			focus(b)
+		end
 		b.Position = UDim2.new(0.5, (i - 1 - #ids / 2) * 270 + 10, 0, 110)
 		b.Activated:Connect(function()
 			if not done then
@@ -375,8 +547,8 @@ end
 -- Click a card, then click where it should go. They swap places.
 function Hud.edit(wands, bag, done: () -> ())
 	local held: any = nil
-	local function draw()
-		open("Build your wands", "Cards fire left to right. Click a card, then click a slot to swap them.")
+	local function draw(selected, index: number)
+		open("Build your wands", "Cards fire left to right. Select a card, then a slot to swap them.")
 		local function row(y: number, label: string, list, slots: number)
 			text(ui.panel, label, 16, {
 				Position = UDim2.fromOffset(20, y),
@@ -391,10 +563,14 @@ function Hud.edit(wands, bag, done: () -> ())
 				CanvasSize = UDim2.fromOffset(slots * 82 + 8, 0),
 				ScrollBarThickness = 4,
 				ScrollingDirection = Enum.ScrollingDirection.X,
+				Selectable = false,
 			})
 			for i = 1, slots do
 				local b = card(holder, list[i], UDim2.fromOffset(74, 74), false)
 				b.Position = UDim2.fromOffset((i - 1) * 82 + 4, 4)
+				if selected == list and i == math.min(index, slots) then
+					focus(b)
+				end
 				if held and held.list == list and held.i == i then
 					b.UIStroke.Color = GOLD
 					b.UIStroke.Thickness = 4
@@ -413,7 +589,7 @@ function Hud.edit(wands, bag, done: () -> ())
 							end
 						end
 					end
-					draw()
+					draw(list, i)
 				end)
 			end
 		end
@@ -443,12 +619,12 @@ function Hud.edit(wands, bag, done: () -> ())
 		})
 		button("Done", 410, done)
 	end
-	draw()
+	draw(wands[1].cards, 1)
 end
 
 function Hud.message(title: string, sub: string, label: string, fn: () -> ())
 	open(title, sub)
-	button(label, 200, fn)
+	focus(button(label, 200, fn))
 end
 
 function Hud.results(floor: number, seconds: number, bonus: number, best: number?, done: () -> ())
@@ -467,7 +643,7 @@ function Hud.results(floor: number, seconds: number, bonus: number, best: number
 		22,
 		{ Position = UDim2.fromOffset(0, 174), Size = UDim2.new(1, 0, 0, 32), TextColor3 = GOLD }
 	)
-	button("Continue", 280, done)
+	focus(button("Continue", 280, done))
 end
 
 -- Show only after the server confirms this player's checkpoint. The two
@@ -486,9 +662,9 @@ function Hud.checkpoint(floor: number, chosen: (boolean) -> (), waiting: string?
 		sent = true
 		chosen(climb)
 	end
-	button("Keep climbing", 120, function()
+	focus(button("Keep climbing", 120, function()
 		choose(true)
-	end)
+	end))
 	text(
 		ui.panel,
 		"Carry your charge and blessings into the next expedition.",
