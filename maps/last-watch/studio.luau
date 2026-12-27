@@ -1,8 +1,8 @@
 --!strict
 -- Builds The Last Watch in Studio from out/, served by serve.py on localhost:8765.
 -- Run it in the command bar of an EMPTY test place. Nothing gets uploaded.
--- Everything wears built-in Roblox materials and painted corners, so it also
--- keeps its look when you press Play.
+-- Color comes from painted corners, and the surface from our own textures
+-- (paint.py), which repeat over the parts as material variants.
 local AssetService = game:GetService("AssetService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -59,7 +59,39 @@ local function readMesh(name: string): EditableMesh
 	return mesh
 end
 
-local HARD = { stone = true, rock = true, wood = true, planks = true, bark = true }
+-- our own textures: 4 bytes width, 4 bytes height, then RGBA
+local MaterialService = game:GetService("MaterialService")
+local images: { [string]: Content } = {}
+local function image(name: string): Content
+	if not images[name] then
+		local raw = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".rgba", true))
+		local size = Vector2.new(buffer.readu32(raw, 0), buffer.readu32(raw, 4))
+		local pixels = buffer.create(size.X * size.Y * 4)
+		buffer.copy(pixels, 0, raw, 8)
+		local img = AssetService:CreateEditableImage({ Size = size })
+		assert(img, "out of image memory at " .. name)
+		img:WritePixelsBuffer(Vector2.zero, size, pixels)
+		images[name] = Content.fromObject(img)
+	end
+	return images[name]
+end
+for mat, skin in scene.skins do
+	local name = "LastWatch_" .. mat
+	local old = MaterialService:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local v: any = Instance.new("MaterialVariant")
+	v.Name = name
+	v.BaseMaterial = (Enum.Material :: any)[scene.materials[mat]]
+	v.StudsPerTile = skin[2]
+	v.ColorMapContent = image(skin[1])
+	v.NormalMapContent = image(skin[1] .. "_n")
+	v.RoughnessMapContent = image("rough")
+	v.Parent = MaterialService
+end
+
+local HARD = { stone = true, rock = true, wood = true, beam = true, bark = true }
 -- the glowing colors, held back so that they don't burn out to white or yellow
 local DIM: { [string]: Color3 } = {
 	acid = Color3.new(0.6, 0.56, 0.45),
@@ -88,6 +120,7 @@ for _, info in scene.parts do
 		made.CanTouch = false
 		made.Color = Color3.new(1, 1, 1)
 		made.Material = (Enum.Material :: any)[scene.materials[mat]]
+		made.MaterialVariant = if scene.skins[mat] then "LastWatch_" .. mat else ""
 		made.Transparency = GLOW[mat] or 0
 		made.CastShadow = not (
 			mat == "acid"
