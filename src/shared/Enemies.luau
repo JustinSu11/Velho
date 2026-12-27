@@ -2,6 +2,7 @@
 -- Enemy brains and movement on the cell grid. Drawing lives in the client.
 local Config = require(script.Parent.Config)
 local Status = require(script.Parent.Status)
+local Encounter = require(script.Parent.Encounter)
 local Enemies = {}
 local GRAVITY, LOB_GRAVITY = 60, 45
 
@@ -109,6 +110,13 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 		e.vy = 0
 	end
 
+	if e.rush then
+		local flight = Encounter.advanceRush(e, player, sim, dt, fits)
+		if flight then
+			lob(e, shoot, e.x, 1, e.z, flight, dt)
+		end
+		return nil
+	end
 	if e.wind > 0 then -- attack is winding up: stand still so the player can react
 		e.wind -= dt
 		if e.wind <= 0 then
@@ -134,6 +142,12 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 
 	local mx, mz = ux, uz
 	if def.melee then
+		if e.charger and e.grounded and e.cool <= 0 and Encounter.startRush(e, others, sim, ux, uz, dist) then
+			return nil
+		end
+		if e.flank and dist > Config.TOWER.RUSH.reach * 0.5 and e.stuck == 0 then
+			mx, mz = (ux - uz * e.flank) / math.sqrt(2), (uz + ux * e.flank) / math.sqrt(2)
+		end
 		if dist < def.reach then
 			mx, mz = 0, 0
 			if e.cool <= 0 and math.abs(player.y - e.y) < e.h then
