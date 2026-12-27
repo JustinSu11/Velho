@@ -139,10 +139,50 @@ assert(first._dead and not selection.SelectedObject._dead, "selection follows re
 local second = selection.SelectedObject.Parent:GetChildren()[2]
 second.Activated:Fire()
 assert(wands[1].cards[2] == "Spark" and selection.SelectedObject.Position == second.Position, "focus follows swap")
-Hud.checkpoint(5, function() end)
-assert(selection.SelectedObject.Text == "Keep climbing")
-Hud.message("You died", "Try again", "Climb again", function() end)
-assert(selection.SelectedObject.Text == "Climb again")
+-- The mock has no navigation engine. Move selection like the D-pad would,
+-- then activate actual HUD buttons while the server's reply is outstanding.
+local function panelButton(label: string)
+	for _, child in gui.Panel:GetChildren() do
+		if child:IsA("TextButton") and child.Text == label then
+			return child
+		end
+	end
+	error("missing button " .. label)
+end
+
+local function reconnectController()
+	local before = selection.SelectedObject
+	device(enum.PreferredInput.Touch)
+	assert(not selection.SelectedObject and not actions.Visible, "touch clears gamepad focus but stays in menu")
+	device(enum.PreferredInput.Gamepad)
+	assert(selection.SelectedObject == before, "switching devices changed the pending choice")
+end
+
+for _, climb in { true, false } do
+	local decisions = {}
+	Hud.checkpoint(5, function(value: boolean)
+		table.insert(decisions, value)
+	end)
+	local keep, back = panelButton("Keep climbing"), panelButton("Return to Sanctuary")
+	assert(selection.SelectedObject == keep, "checkpoint starts on Keep climbing")
+	selection.SelectedObject = if climb then keep else back
+	reconnectController()
+	selection.SelectedObject.Activated:Fire()
+	assert(#decisions == 1 and decisions[1] == climb, "wrong checkpoint choice")
+	selection.SelectedObject.Activated:Fire()
+	selection.SelectedObject = if climb then back else keep
+	selection.SelectedObject.Activated:Fire()
+	assert(#decisions == 1, "duplicate or competing checkpoint input reached the server callback")
+end
+local retries = 0
+Hud.message("You died", "Try again", "Climb again", function()
+	retries += 1
+end)
+assert(selection.SelectedObject == panelButton("Climb again"))
+reconnectController()
+selection.SelectedObject.Activated:Fire()
+selection.SelectedObject.Activated:Fire()
+assert(retries == 1, "repeated retry must request just one new climb")
 Hud.close()
 assert(not selection.SelectedObject and not actions.Visible)
 device(enum.PreferredInput.Touch)

@@ -348,8 +348,18 @@ function Hud.start(playerGui: Instance)
 		if ui.focus then
 			if gamepad() then
 				GuiService.SelectedObject = ui.focus
-			elseif GuiService.SelectedObject then
-				GuiService.SelectedObject = nil
+			else
+				-- Preserve the last D-pad choice, including a card nested in a row.
+				-- A player switching back must not accidentally choose Keep climbing.
+				local selected = GuiService.SelectedObject
+				local ancestor = selected
+				while ancestor and ancestor ~= ui.panel do
+					ancestor = ancestor.Parent
+				end
+				if ancestor == ui.panel then
+					ui.focus = selected
+					GuiService.SelectedObject = nil
+				end
 			end
 		end
 		if ui.swap then
