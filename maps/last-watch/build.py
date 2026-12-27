@@ -16,7 +16,7 @@ from wear import faces, green, wear
 import paint, sculpt as SC, bake as BK, rocks as RK
 from solid import Piece, rgb, box, beam, tube, rock, leaves, turn, unit
 
-PAVE, MASON, CLIFF = rgb("D8D0B6"), rgb("B9BCAF"), rgb("757F78")
+PAVE, MASON, CLIFF = rgb("BDB8A4"), rgb("B9BCAF"), rgb("757F78")
 MOSS, GRASS, EARTH = rgb("587F55"), rgb("456E58"), rgb("6C5D4C")
 WOOD, DARKWOOD, PLANK, ENDS = rgb("806350"), rgb("5A473C"), rgb("98795A"), rgb("BFA078")
 IRON, CLOTH, DYE, ROPE = rgb("49515B"), rgb("E3D6B0"), rgb("35705E"), rgb("BFA373")
@@ -102,7 +102,7 @@ def lattice(P, wide0, wide1, z0, z1, floors=3, brace=True, skip=0.):
                 beam(P, DARKWOOD * r(.9, 1.1), a, at(j, z2), .55); beam(P, DARKWOOD * r(.9, 1.1), b, at(i, z2), .5)
                 box(P, "metal", IRON, (a + b + at(i, z2) + at(j, z2)) / 4, (1, 1, 1), S.frame(a, b), b=.2)
 
-def roof(P, w, d, z, h, color=DYE * .8, broken=0., over=1.8, rows=7, wide_=1.6, hole=False):
+def roof(P, w, d, z, h, color=DYE * .3 + DARKWOOD * .62, broken=0., over=1.8, rows=7, wide_=1.6, hole=False):
     """Four sides of overlapping shingles under a finial."""
     top = np.array([0, 0, z + h])
     for i in range(4):
@@ -563,7 +563,7 @@ def warden(name, lit, whole=True, arms=(-1, 1), look=0):
             for k in range(4): box(B, "stone", MASON * 1.05, (s * (.9 + k * .72), -8.9 + k * .3, 15.2), (.62, 1.3, 1.9), turn(0, 24), b=.15, j=.05)
         [rock(P, "stone", MASON * .97, (s * 2.4, -7.2, 14.5), (3.8, 4.4, 2.6), 16, .08) for s in arms]      # what carries the bowl
         loft(B, "stone", MASON * .82, [np.array([(math.cos(a) * w, -7.6 + math.sin(a) * w * .85, z) for a in np.arange(16) * .3927]) for z, w in ((14.2, 1.4), (15, 2.8), (16.4, 3.8), (17, 3.9), (17, 3.3), (16.2, 3))])
-        for k in range(9): a = -math.pi / 2 + (k - 4) * .36; box(B, "stone", MASON * .7, (math.cos(a) * 3.75, -7.6 + math.sin(a) * 3.2, 16), (.85, .4, .85), turn(math.degrees(a) + 90, 0, 45), b=.08, j=.03, low=1)      # carved rim
+        for z_, k_ in ((16.75, 1.), (15.5, .84)): tube(B, "stone", MASON * .76, [(math.cos(a) * 3.85 * k_, -7.6 + math.sin(a) * 3.85 * .85 * k_, z_) for a in np.linspace(0, 6.4, 26)], .3 if k_ == 1 else .2, 6, 0)      # two plain hoops
         if lit: flame(P, (0, -7.6, 16.5), 3.8, 2.5)
         else:
             for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -7.6 + r(-1.6, 1.6), 16.4), (1.8, 1.6, 1.2), 10)
@@ -620,7 +620,7 @@ def _(P):
 def cliff(name, w, d, h, n, seed):
     @kit(name)
     def _(P):
-        BK.bake(P, name, RK.cliff(w, d, h, n), "cliff", CLIFF, MOSS * .8, seed, tris=9000, pages=2, unit_=.55, hang=46, foot=5)
+        BK.bake(P, name, RK.cliff(w, d, h, n), "cliff", CLIFF, MOSS * .8, seed, tris=10000, pages=4, unit_=.4, hang=60, foot=2.6, moss=.68)
         for k in range(12):                                  # bushes that took root on the ledges
             T = np.concatenate([l[0] for m, q in P.g.items() if m.startswith("baked") for l in q]); N = np.concatenate([l[1] for m, q in P.g.items() if m.startswith("baked") for l in q]).mean(1); c = T.mean(1); i = S.rng.choice(np.where((N[:, 2] > .75) & (c[:, 2] > h * .2))[0]); leaves(P, GREEN, c[i] + [0, 0, .2], (r(2.6, 6), r(2.4, 5), r(1.2, 2.6)), 20, 1.2, 1)
 cliff("cliff_a", 24, 17, 26, 5, 31); cliff("cliff_b", 20, 16, 36, 5, 32); cliff("cliff_c", 28, 17, 20, 6, 33); cliff("cliff_d", 18, 15, 46, 4, 34); cliff("cliff_e", 32, 18, 13, 6, 35)
@@ -866,7 +866,7 @@ def ground():
         film = rgb("8A5A22") if k < .5 else rgb("7A3560") if k < .95 else rgb("2F5C78") if k < 1.35 else rgb("3E6A4A") if k < 1.7 else None
         return rgb("7A5A34") if m == 9 else rgb("3A2412") if m == 8 else rgb("4E3218") if film is None else film * .8
     brew(); pool("oil", L.OIL, 9.5, None, oil, .1, 1.3); pool("oil", (34, -43), 5, None, oil, .12, 4)
-    tries = [0]; wet = lambda p, m: rgb("4E5A50") if m == 9 else rgb("3B4F4C") if m == 8 else rgb("2F484B") + rgb("0A1A1A") * math.sin(p[0] * .8 + 1.5 * math.sin(p[1] * .7))
+    tries = [0]; wet = lambda p, m: rgb("4E5A50") if m == 9 else rgb("4C6A6A") if m == 8 else rgb("4B7078") + rgb("12262A") * math.sin(p[0] * .8 + 1.5 * math.sin(p[1] * .7))
     for i, (q, k, w) in enumerate((((-13.5, 9), 4, .8), ((-14.6, 2.6), 2.6, 2.2), ((-7.6, 5), 2.4, 4), ((-3, 0), 1.7, 1))):       # the well runs over
         pool("water", q, k, .25 + .008 * i, wet, .16, w)
     spots = []                                               # rain stands in the low places of the trodden earth
@@ -922,7 +922,10 @@ def place():
             a = i / n * 6.283 + r(-.05, .05); k = foot(a, e); x, y = math.cos(a) * k, math.sin(a) * k
             if y > 0 and abs(x) < (34 if ring == 0 else 40 if ring == 1 else 0): continue
             if ring == 0 and any(math.hypot(x - u, y - v) < w for u, v, w in giants): continue
-            put(["cliff_e", "cliff_b", "cliff_c", "cliff_a", "cliff_d", "cliff_e", "cliff_a"][(i * 3 + ring) % 7], x, y, float(L.height(x, y)) - 3 - 4 * ring, math.degrees(a) - 90 + r(-14, 14), r(s0, s1))
+            name, sc = ["cliff_e", "cliff_b", "cliff_c", "cliff_a", "cliff_d", "cliff_e", "cliff_a"][(i * 3 + ring) % 7], r(s0, s1); wide = {"cliff_a": 14, "cliff_b": 12, "cliff_c": 16, "cliff_d": 11, "cliff_e": 18}[name] * sc
+            if ring:                                         # it never cuts through a giant: it moves back until it is clear
+                while any(math.hypot(x - u[0], y - u[1]) < wide + 15 for u in L.WARDENS): k += 2; x, y = math.cos(a) * k, math.sin(a) * k
+            put(name, x, y, float(L.height(x, y)) - 3 - 4 * ring, math.degrees(a) - 90 + r(-14, 14), sc)
     for q in (-1, 1): put("cliff_d", q * 47, 144, 0, q * 12, 2.4); put("cliff_b", q * 16, 178, 0, 0, 3.2)
     for x, y, a in ((-105, 50, 80), (-108, -46, 98), (102, -84, -140), (-72, 98, 12), (74, 100, -12), (-52, -104, 172), (48, -104, 188), (108, -20, -86)): put("palisade", x, y, yaw=a, sink=.5, scale=1.25)
     # the slope between the floor and the cliffs: bushes, ferns, fallen rock

@@ -136,8 +136,8 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     def relief(x):
         y = x + luck * .37; warp = np.stack([noise(y, 2.2 * u, i) for i in range(3)], -1) * .22 * u; long = (1, 1, 1.7) if look == "cliff" else (1, 1, 1)
         big, gap, _ = chisel(x + warp, 4.6 * u, 1, long); mid, near, _ = chisel(x + warp * .6, 1.7 * u, 2, long); some = noise(y, 6 * u, 2)
-        crack = (1 - step(.03 * u, .18 * u, gap)) * step(*((.0, .45) if look == "cliff" else (.22, .6)), some); hair = (1 - step(.0, .09 * u, near)) * step(.45, .8, noise(y, 4 * u, 3)); c = np.maximum(crack, .6 * hair)
-        h = .3 * big + .13 * mid + .035 * fbm(y, .55 * u, 2, n=3) - .05 * step(.55, .8, noise(y, .5 * u, 0)) - .3 * crack - .1 * hair
+        crack = (1 - step(.03 * u, .18 * u, gap)) * step(*((.0, .45) if look == "cliff" else (.05, .45)), some); hair = (1 - step(.0, .09 * u, near)) * step(.45, .8, noise(y, 4 * u, 3)); c = np.maximum(crack, .6 * hair)
+        h = .3 * big + .13 * mid + .055 * fbm(y, .6 * u, 2, n=3) - .05 * step(.55, .8, noise(y, .5 * u, 0)) - .3 * crack - .1 * hair
         if look == "cliff":                                  # beds: long level clefts, far apart and never the same distance
             zz = x[:, 2] / u + 1.1 * noise(y, 12 * u, 0) + .1 * x[:, 0] / u; bed = zz / 4.2 + .4 * np.sin(zz * .37) + .2 * np.sin(zz * 1.1); d = np.abs(bed - np.round(bed)) * 4.2; line = (1 - step(.08, .34, d)) * step(-.25, .3, noise(y, 8 * u, 1, (1, 1, .5))); h = h - .34 * line + .12 * np.sin(np.round(bed - .5) * 5.1); c = np.maximum(c, line)
         if o["seams"]:                                       # courses of cut blocks, each row shifted
@@ -156,8 +156,8 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     edge = np.clip((at(wide, p)) / v * 1.5 - .1, 0, 1) * (.45 + .55 * step(-.4, .5, noise(pl, 1.3 * u, 0))); bulge = np.clip(at(wider, p) / v * .32, -1, 1)
     brush = fbm(pl + np.stack([noise(pl, 2 * u, 2)] * 3, -1) * .4 * u, 1.5 * u, 1, (1.5, 1.5, .6), 3); big = fbm(pl, 11 * u, 0, n=2); lift = step(0, 1, z / max(o["high"] - o["foot0"], 1e-6))
     m1, near, tone = chisel(p + np.stack([noise(p + luck * .37, 2.2 * u, i) for i in range(3)], -1) * .13 * u, 1.7 * u, 2, (1, 1, 1.7) if look == "cliff" else (1, 1, 1))
-    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .07 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - .52 * crack; val += .42 * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1)
-    run = step(.25, .8, noise(pl, 1.1 * u, 0, (1, 1, 9)) * .8 + .3 * noise(pl, 6 * u, 2)) * (np.abs(fine[:, 2]) < .55); val *= 1 - .3 * run
+    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .1 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - .52 * crack; val += (.42 if look == "cliff" else .24) * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1)
+    run = step(.25, .8, noise(pl, 1.1 * u, 0, (1, 1, 9)) * .8 + .3 * noise(pl, 6 * u, 2)) * (np.abs(fine[:, 2]) < .6); val *= 1 - .42 * run; spot_ = step(.15, .75, fbm(pl, 2.8 * u, 3) + .35 * noise(pl, 8 * u, 1)); val *= 1 - .22 * spot_
     base = color
     if o["src"]: d, i = o["src"][0].query(p, 5, workers=-1); w_ = 1 / (d + .1 * u) ** 2; base = (o["src"][1][i] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
     C = base * val[:, None]; warm = np.clip(.5 + .5 * big + .3 * bulge, 0, 1)[:, None]; C = C * (np.array([.93, .99, 1.07]) * (1 - warm) + np.array([1.06, 1.0, .92]) * warm); C = C * (1 - damp[:, None] * np.array([.3, .2, .28]))
