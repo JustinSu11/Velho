@@ -715,10 +715,13 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local marks = {}
 	for i, m in S.marks do
-		local y = 1
-		while y < Y and S.sim:get(m.x, y, m.z) ~= Sim.AIR do
-			y += 1
-		end -- on top of whatever is there
+		local y = m.y
+		if y == nil then
+			y = 1
+			while y < Y and S.sim:get(m.x, y, m.z) ~= Sim.AIR do
+				y += 1
+			end
+		end
 		marks[i] = { pos = Vector3.new(m.x, y, m.z), r = m.r, left = math.max(0, m.left - (t0 - S.snapAt)) }
 	end
 	Fx.marks(marks)
