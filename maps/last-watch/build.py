@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial import Delaunay, Voronoi
 import layout as L, solid as S
 from wear import faces, green, wear
-import paint
+import paint, sculpt as SC
 from solid import Piece, rgb, box, beam, tube, rock, leaves, turn, unit
 
 PAVE, MASON, CLIFF = rgb("D8D0B6"), rgb("B9BCAF"), rgb("6C8286")
@@ -244,20 +244,22 @@ def _(P):
 def standing(name, h, cut):
     @kit(name)
     def _(P):
-        w = 5; pts = np.array([(x * w / 2 * k, y * 1.5 * k, z) for x in (-1, 1) for y in (-1, 1) for z, k in ((-1, 1.08), (h * .7, .92))] + [(x * 1.2 + cut, y * 1.1, h + x * cut) for x in (-1, 1) for y in (-1, 1)]) + S.rng.uniform(-.2, .2, (12, 3))
-        F = S.hull(pts); T = S.hull(np.concatenate([[p + (m - p) * .12 for p in f] for f, m in zip(F, F.mean(1))])); P.add("stone", T, S.paint(T, MASON * 1.03, top=MOSS, topat=.8))
-        for s in (-1, 1):                                    # the old ring's marks, worn, unlit
-            for k in range(11):
-                if k in (2, 3): continue
-                a = k / 11 * 6.283; box(P, "stone", MASON * .62, (math.cos(a) * 1.25, s * 1.28, h * .55 + math.sin(a) * 1.25), (.3, .3, .8), turn(0, s * 2.3) @ turn(0, 0, -math.degrees(a)), b=.04, j=.02, low=1)
-            box(P, "stone", MASON * .62, (0, s * 1.28, h * .55), (.6, .3, .6), turn(0, s * 2.3, 45), b=.1, j=.02, low=1)
-            for k in range(3): box(P, "stone", MASON * .62, (-.6 + k * .6, s * 1.36, h * .3 - .2 * (k % 2)), (.22, .3, .9), turn(0, s * 2.3), b=.04, j=.02, low=1)
-        side = 1 if cut > 0 else -1; rock(P, "stone", MASON * .97, (-side * 2.1, .1, h * .3), (1.9, 3.3, h * .72), 14, .1, turn(r(-8, 8), 0, side * 5), top=MOSS); rock(P, "stone", MASON * .92, (side * 1.9, -.2, h * .16), (2.2, 3.5, h * .42), 13, .1, turn(r(-10, 10), 0, -side * 7), top=MOSS)
-        for k in range(8): rock(P, "stone", MASON * .9, (r(-3.6, 3.6), r(-2.6, 2.6), .1), (r(1, 2), r(1, 2), 1), 10, top=MOSS)
+        """A tall split stone, leaning, its head broken off, the old ring's mark cut into both sides."""
+        lean = turn(0, r(-3, 3), cut * 6).T
+        for k, (x, tall, wide) in enumerate(((-.8, h, 3.6), (1.5, h * r(.76, .88), 2.7))):
+            T = S.hull(np.array([(x + sx * wide / 2 * m, sy * 1.65 * m, z + (sx * cut * 1.7 + sy * .5) * (z == tall)) for sx in (-1, 1) for sy in (-1, 1) for z, m in ((-1.6, 1.18), (tall * .45, 1.02), (tall, .7))]) + S.rng.uniform(-.28, .28, (12, 3))) @ lean; P.add("stone", T, MASON * (1.04 - .07 * k))
+        for k in range(9): a = r(0, 6.283); rock(P, "stone", MASON * r(.85, 1), (math.cos(a) * r(1.8, 3.6), math.sin(a) * r(1.2, 2.5), r(-.2, .3)), (r(1.2, 2.4), r(1, 2), r(.9, 2.2)), 11, .07, turn(r(0, 90), r(-20, 20)))
+        for s in (-1, 1):
+            Q = Piece()
+            for k in range(14): a = k / 14 * 6.283; box(Q, "cut", MASON, (math.cos(a) * 1.15 - .5, s * 1.5, h * .52 + math.sin(a) * 1.15), (.28, 1.7, .6), turn(0, 0, -math.degrees(a)), b=.04, j=.02, low=1)
+            for z, w_, h_ in ((.52, .24, 1.0), (.52, .5, .5)): box(Q, "cut", MASON, (-.5, s * 1.5, h * z), (w_, 1.7, h_), b=.04, j=.02, low=1)
+            P.join(Q, (lean.T, np.zeros(3)))
+        SC.carve(P, "stone", MASON, S.rng, v=.12, tris=7000, melt=.5, chip=.3, crack=.28, bump=.015, moss=.6, thick=.28, top=MOSS, hang=70, foot=3.5, size=.7)
 standing("stone_a", 8, .5); standing("stone_b", 7, -.6); standing("stone_c", 9, .7)
 @kit("stone_d")
 def _(P):
-    box(P, "stone", MASON, (0, 0, 1.3), (7, 3.4, 2.8), turn(0, 0, 12), b=.5, j=.3, top=MOSS); box(P, "stone", MASON * .92, (-4.3, .6, 1.4), (2.6, 3.2, 3.2), turn(25, 10, -18), b=.5, j=.3, top=MOSS)
+    box(P, "stone", MASON, (0, 0, 1.3), (7, 3.4, 2.8), turn(0, 0, 12), b=.5, j=.3); box(P, "stone", MASON * .92, (-4.3, .6, 1.4), (2.6, 3.2, 3.2), turn(25, 10, -18), b=.5, j=.3)
+    SC.carve(P, "stone", MASON, S.rng, v=.13, tris=5000, melt=.5, chip=.3, crack=.28, bump=.015, moss=.6, thick=.28, top=MOSS, hang=30, foot=2.5, size=.7)
 
 def limb(P, mat, color, a, b, r0, r1, n=6, wild=1., sides=7, **k):
     a, b = np.asarray(a, float), np.asarray(b, float); t = np.linspace(0, 1, n)[:, None]
@@ -279,7 +281,7 @@ def _(P):
         tube(P, "bark", SICK * r(.85, 1.05), [d * 4.5 + [0, 0, 9], d * 7 + [0, 0, 5], [*(d * far * .72)[:2], under(*(d * far * .72)[:2]) + 1.1], [*(d * far * .9)[:2], under(*(d * far * .9)[:2]) + .1], [*(d * far * 1.1)[:2], under(*(d * far * 1.1)[:2]) - 1.6]], [2.6, 2.3, 1.6, 1, .3], 8, .1)
     q = turn(0, 0, 4); m = np.array([-7.15, 0, 9.5]); ring = lambda k, o: [m + q @ np.array([-o, math.cos(t) * 2.5 * k * (1 + .12 * math.sin(3 * t)), math.sin(t) * 5.6 * k]) for t in np.linspace(0, 6.284, 19)]
     R0, R1, R2 = ring(1.02, .5), ring(.7, .15), ring(.42, .1)      # the hollow: dark lip, sick glow, bright heart
-    for A, B, c0, c1, mat in ((R0, R1, SICK * .35, rgb("2F4A18"), "bark"), (R1, R2, rgb("2C5216"), rgb("5E9E28"), "acid"), (R2, [R2[0] * 0 + m - [.1, 0, 0]] * 19, rgb("5E9E28"), rgb("74B834"), "acid")):
+    for A, B, c0, c1, mat in ((R0, R1, SICK * .35, rgb("2F4A18"), "wood"), (R1, R2, rgb("2C5216"), rgb("5E9E28"), "acid"), (R2, [R2[0] * 0 + m - [.1, 0, 0]] * 19, rgb("5E9E28"), rgb("74B834"), "acid")):
         low = lambda p, c: c * np.clip(1.25 - (p[2] - 5) * .11, .3, 1.25) if mat == "acid" else c      # it wells up from below: bright at the lip, dark under the roof
         for i in range(18): a_, b_, c_, d_ = A[i], B[i], B[i + 1], A[i + 1]; P.add(mat, np.array([[a_, b_, c_], [a_, c_, d_], [a_, c_, b_], [a_, d_, c_]]), np.clip(np.array([[low(a_, c0), low(b_, c1), low(c_, c1)], [low(a_, c0), low(c_, c1), low(d_, c0)], [low(a_, c0), low(c_, c1), low(b_, c1)], [low(a_, c0), low(d_, c0), low(c_, c1)]]), 0, 1))
     for i in range(17): t_ = i / 17 * 6.283; q0 = m + q @ np.array([-.75, math.cos(t_) * 2.7, math.sin(t_) * 6]); q1 = m + q @ np.array([-.35, math.cos(t_ + .1) * r(1.1, 1.9), math.sin(t_ + .1) * r(3, 4.8)]); tube(P, "bark", SICK * r(.5, .8), [q0, (q0 + q1) / 2 - [.25, 0, 0], q1], [r(.5, .8), .36, .04], 5, .15)
@@ -303,6 +305,7 @@ def _(P):
         for k in range(5): q = e + [r(-6, 6), r(-6, 6), -1]; tube(P, "leaf", PLUM[0] * 1.2, [q, q + [r(-.4, .4), 0, -r(4, 7)], q + [r(-.8, .8), 0, -r(8, 13)]], [.22, .16, .05], 4, 0)
     leaves(P, PLUM, (1, 0, 55), (22, 20, 11), 160, 1.8)
     for k in range(12): b = k * .5236; q = 7 + 4 * (k % 2); leaves(P, [c * r(.85, 1.16) for c in PLUM], (1 + math.cos(b) * q, math.sin(b) * q, 56 + r(0, 5)), (9, 9, 5), 50, 1.6, 1)
+    SC.carve(P, "bark", SICK, S.rng, v=.34, tris=19000, melt=.8, chip=0, crack=0, bump=.03, grain=.6, moss=2, foot=2)
 
 def root(name, s):
     @kit(name)
@@ -506,30 +509,35 @@ def hood(P, lit=False):
     T = S.hull(np.array([(-1.5, -4.7, 5.6), (1.5, -4.7, 5.6), (-1.75, -4.6, 3.6), (1.75, -4.6, 3.6), (-1.1, -4.7, 1), (1.1, -4.7, 1), (0, -4.9, 6.4), (0, -5.1, .4), (-.8, -5.1, 1.2), (.8, -5.1, 1.2), (0, -5.2, 3)])); P.add("stone", T, S.paint(T, f, low=.75))
     for s in (-1, 1):
         box(P, "stone", f * 1.06, (s * .82, -5.35, 4.62), (1.65, .8, .5), turn(s * 10, -10, s * -17), b=.14, j=.04, low=1)
-        box(P, "stone", rgb("171E20"), (s * .8, -5.05, 4.05), (1.05, .5, .5), turn(s * 8), b=.08, j=.02, low=1)
-        if lit: box(P, "fire", FIRE, (s * .8, -5.32, 4.03), (.62, .14, .17), turn(s * 8, 0, s * -10), b=.03, j=.01, low=1)
+        box(P, "cut", rgb("171E20"), (s * .82, -5.45, 4.0), (1.15, 1.5, .52), turn(s * 8, 0, s * -10), b=.1, j=.02, low=1)
+        if lit: box(P, "fire", FIRE, (s * .82, -4.86, 4.0), (.85, .3, .2), turn(s * 8, 0, s * -10), b=.03, j=.01, low=1)
         T = S.hull(np.array([(s * .5, -5.1, 3.4), (s * 1.6, -4.8, 3.6), (s * 1.35, -5.2, 2.9), (s * .75, -5.25, 1.9), (s * 1.2, -4.8, 1.7)])); P.add("stone", T, S.paint(T, f * 1.04, low=.9))
     T = S.hull(np.array([(-.3, -5.1, 4.6), (.3, -5.1, 4.6), (0, -5.55, 4.4), (-.5, -5.2, 2.7), (.5, -5.2, 2.7), (0, -6.05, 2.75)])); P.add("stone", T, S.paint(T, f * 1.08, low=.9))
-    box(P, "stone", rgb("20282A"), (0, -5.2, 1.85), (1.35, .4, .16), b=.04, j=.02, low=1); box(P, "stone", f, (0, -5.25, 1.45), (1.15, .4, .4), b=.12, j=.03, low=1)
+    box(P, "cut", rgb("20282A"), (0, -5.5, 1.85), (1.5, .9, .24), b=.04, j=.02, low=1); box(P, "stone", f, (0, -5.25, 1.45), (1.15, .4, .4), b=.12, j=.03, low=1)
+
+def carved_head(H): SC.carve(H, "stone", MASON, S.rng, v=.105, tris=9000, melt=.6, chip=.1, crack=.12, bump=.006, moss=.66, thick=.18, top=MOSS, hang=16, foot=1, size=.6)
 
 def warden(name, lit, whole=True, arms=(-1, 1), look=0):
     @kit(name)
     def _(P):
         for k, (w, d, h) in enumerate(((20, 17, 2.2), (17, 14.5, 1.8))): box(P, "stone", MASON * (.9 + .06 * k), (0, 0, k * 2.1 + h / 2 - .4), (w, d, h), b=.4, j=.2, top=MOSS)
-        prof = ((3.4, 7.9, 6.6), (4.2, 7.6, 6.3), (9, 6.9, 5.6), (9.25, 6.6, 5.4), (15, 6.1, 5), (15.25, 5.85, 4.8), (21, 5.8, 4.6), (21.25, 5.6, 4.4), (27.5, 5.7, 4.3))
-        loft(P, "stone", MASON, [oval(z, rx, ry, 26, .085) for z, rx, ry in prof], topat=.7)
-        loft(P, "stone", MASON * 1.05, [oval(z, rx, ry, 22, .02, y, f) for z, rx, ry, y, f in ((22.5, 7.6, 5.2, .4, -1.2), (23, 7.9, 5.4, .4, -1.2), (27.5, 7.5, 5, .3, -.6), (30.5, 5.8, 4.4, .1, 0), (32.4, 3.6, 3.5, 0, 0))], topat=.62)
-        for s in arms:                                       # arms that carry the bowl
-            arm = [(s * 5.6, .2, 28.6), (s * 7.2, -1.6, 24), (s * 6.2, -4.6, 18.4), (s * 3.2, -7, 15.6)]; tube(P, "stone", MASON * .98, arm, [2.3, 2.5, 2.4, 1.9], 9, .05, top=MOSS, topat=.75)
-            loft(P, "stone", MASON * .94, [np.array([(s * (5.5 + .04 * z) + math.cos(a) * w, -4.1 - .02 * z + math.sin(a) * w * .85, z) for a in np.arange(12) * .5236]) for z, w in ((4, .4), (5.5, 1.2), (12, 2), (18.6, 2.5))], cap=True)
-            for k in range(3): box(P, "stone", MASON * .9, (s * (5 + k * .95), -6.05 + .2 * k * k, 11.6 - k * .3), (.32, .5, 9 - k), turn(0, 5), b=.1, j=.05, low=1)
+        prof = ((3.4, 8.6, 7.2), (4.6, 8, 6.7), (9, 7, 5.8), (14, 6.2, 5), (18.6, 5.5, 4.4), (19.4, 5.4, 4.3), (23, 6, 4.5), (27.5, 6.2, 4.4))
+        f = [(S.rng.uniform(0, 6.283), S.rng.uniform(.6, 1)) for _ in range(4)]             # heavy cloth: folds that run together toward the belt
+        def robe(z, rx, ry, n=88):
+            deep = np.interp(z, [3.4, 14, 19, 27], [.17, .14, .06, .08]); out = []
+            for a in np.arange(n) / n * 6.283:
+                w = 11 * a + 1.3 * math.sin(2 * a + f[0][0]) + .9 * math.sin(3 * a + f[1][0]) + .05 * z * math.sin(a * 2 + f[2][0]); m = 1 + deep * (2 * abs(math.sin(w / 2)) ** .7 - 1.35 + .35 * math.sin(4 * a + f[3][0])); out.append((math.cos(a) * rx * m, math.sin(a) * ry * m, z))
+            return np.array(out)
+        loft(P, "stone", MASON, [robe(*p) for p in prof], top=None)
+        tube(P, "stone", MASON * .8, [(math.cos(a) * 5.75, math.sin(a) * 4.7, 19 + .3 * math.sin(a)) for a in np.linspace(0, 6.4, 22)], .55, 7, .02); [tube(P, "stone", MASON * .8, [(x, -4.7, 18.8), (x * 1.4, -5.6, 15), (x * 1.5, -6.1, 10.5)], [.42, .38, .6], 6, .03) for x in (-.5, .6)]             # a rope belt, its ends hanging
+        loft(P, "stone", MASON * 1.05, [oval(z, rx, ry, 30, .03, y, k) for z, rx, ry, y, k in ((23.6, 8.7, 5.3, .5, -.6), (24.2, 9, 5.5, .5, -.6), (27, 8.9, 5.3, .4, -.4), (29.3, 7.4, 4.7, .3, 0), (31, 4.8, 4, .1, 0), (32.6, 3.5, 3.4, 0, 0))], top=None)            # the cape over its shoulders
+        for s in (-1, 1): rock(P, "stone", MASON * 1.03, (s * 7.3, .3, 27.2), (5.4, 6.4, 5), 18, .1)
+        for s in arms:                                       # arms that carry the bowl, in wide sleeves
+            tube(P, "stone", MASON * .98, [(s * 7.6, .2, 27), (s * 9.2, -.6, 23), (s * 9, -2.4, 19.2), (s * 6.4, -5.4, 16.4), (s * 3, -7.2, 15.4)], [2.5, 2.6, 2.7, 2.1, 1.3], 12, .04)
+            loft(P, "stone", MASON * .95, [np.array([(s * (6.9 + .1 * z - .4 * math.cos(a)) + math.cos(a) * w * (1 + .16 * math.sin(4 * a)), -3.9 + math.sin(a) * w * .8, z + 1.2 * math.cos(a) * s) for a in np.arange(26) * .24166]) for z, w in ((8.2, .5), (9.5, 1.5), (14, 2.3), (19, 2.5))], top=None)
             for k in range(4): box(P, "stone", MASON * 1.05, (s * (.9 + k * .72), -8.9 + k * .3, 15.2), (.62, 1.3, 1.9), turn(0, 24), b=.15, j=.05)
         loft(P, "stone", MASON * .82, [np.array([(math.cos(a) * w, -7.6 + math.sin(a) * w * .85, z) for a in np.arange(16) * .3927]) for z, w in ((14.2, 1.4), (15, 2.8), (16.4, 3.8), (17, 3.9), (17, 3.3), (16.2, 3))])
         for k in range(9): a = -math.pi / 2 + (k - 4) * .36; box(P, "stone", MASON * .7, (math.cos(a) * 3.75, -7.6 + math.sin(a) * 3.2, 16), (.85, .4, .85), turn(math.degrees(a) + 90, 0, 45), b=.08, j=.03, low=1)      # carved rim
-        for s in (-1, 1): box(P, "stone", MASON * 1.08, (s * 1.7, -5.15, 11), (1.5, .8, 15.5), turn(0, 4.5, s * 1.5), b=.2, j=.1, low=.75)        # the stole down its front, with the old mark
-        for z in (6.5, 9.5, 12.5):
-            for s in (-1, 1): box(P, "stone", MASON * .6, (s * 1.7, -5.72 + (z - 11) * .075, z), (.75, .3, .75), turn(0, 4.5, 45), b=.05, j=.02, low=1)
-        for k in range(12): a = r(3.3, 6.1); z = r(5, 26); box(P, "stone", MASON * r(.8, .95), (math.cos(a) * (6.9 - z * .05), math.sin(a) * (5.6 - z * .045), z), (r(.6, 1.6), .7, r(.5, 1.6)), turn(math.degrees(a) + 90, 0, r(-30, 30)), b=.2, j=.15, low=1)
         if lit: flame(P, (0, -7.6, 16.5), 3.8, 2.5)
         else:
             for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -7.6 + r(-1.6, 1.6), 16.4), (1.8, 1.6, 1.2), 10)
@@ -537,7 +545,8 @@ def warden(name, lit, whole=True, arms=(-1, 1), look=0):
         if not whole:                                        # its neck, broken off, and the forest on top
             for k in range(7): rock(P, "stone", MASON * r(.75, 1), (r(-2.4, 2.4), r(-2, 2), 32.2), (r(1.6, 3), r(1.6, 3), r(1.4, 3.4)), 11, top=MOSS)
             leaves(P, GREEN, (.6, 0, 33.6), (7, 6, 3), 60, 1.2, 1)
-        H = Piece(); hood(H, lit) if whole else None; P.join(H, (turn(look, 24, look * .35), np.array([0, -1.1, 31])))
+        SC.carve(P, "stone", MASON, S.rng, v=.21, tris=17000, melt=.6, chip=.18, crack=.25, bump=.012, moss=.72, thick=.3, top=MOSS, hang=0 if lit else 60, foot=9)
+        H = Piece(); hood(H, lit) if whole else None; whole and carved_head(H); P.join(H, (turn(look, 24, look * .35), np.array([0, -1.1, 31]))); P.carved = True
         zz = [p[0] for p in prof]; wide = lambda z, a: np.array([math.cos(a) * (np.interp(z, zz, [p[1] for p in prof]) * 1.05), math.sin(a) * (np.interp(z, zz, [p[2] for p in prof]) * 1.06), z])
         if not lit:                                          # moss and leaves on shoulders, bowl and hem
             for k in range(9): a = r(0, 6.283); leaves(P, GREEN, (math.cos(a) * 5.6, math.sin(a) * 3.6 + .3, 29.4 + r(-.6, .8)), (r(2.6, 4.4), r(2.4, 3.6), r(1.2, 2.2)), 22, .9, 1)
@@ -550,7 +559,7 @@ warden("warden", False); warden("warden_lit", True); warden("warden_broken", Fal
 
 @kit("warden_head")
 def _(P):
-    Q = Piece(); hood(Q); P.join(Q, (turn(18, 0, 0) @ turn(0, -38, 20), np.array([0, 2.6, 2.2])), 1.95)
+    Q = Piece(); hood(Q); carved_head(Q); P.join(Q, (turn(18, 0, 0) @ turn(0, -38, 20), np.array([0, 2.6, 2.2])), 1.95); P.carved = True
     for k in range(14): a = r(0, 6.283); d = r(7, 11); rock(P, "stone", MASON * r(.85, 1.05), (math.cos(a) * d, math.sin(a) * d, .4), (r(1.2, 3.6), r(1.2, 3), r(1, 2.4)), 12, top=MOSS)
 @kit("warden_hand")
 def _(P):
@@ -558,6 +567,7 @@ def _(P):
     for k in range(4):
         x = -3.1 + k * 2.05; L_ = [3.4, 4.4, 4.2, 3][k]; p = [(x, -2.2, 3), (x * 1.08, -3.8, 4.2 + L_ * .45), (x * 1.05, -3.5, 5 + L_), (x, -2, 5.6 + L_ * 1.3)]
         for u, v, w in zip(p, p[1:], (1.9, 1.75, 1.5)): beam(P, MASON * r(.95, 1.06), u, v, w, mat="stone")
+    SC.carve(P, "stone", MASON, S.rng, v=.17, tris=7000, melt=1, chip=.3, crack=.3, bump=.02, moss=.62, thick=.3, top=MOSS, hang=24, foot=3)
     beam(P, MASON, (4, 1, 2.6), (6.4, -1.4, 4.8), 1.9, mat="stone"); beam(P, MASON, (6.3, -1.3, 4.6), (6.6, -3, 7), 1.6, mat="stone")
     for k in range(6): rock(P, "stone", MASON * .92, (r(-6, 6), r(-6, 7), .3), (r(1, 2.4), r(1, 2), 1.4), 10, top=MOSS)
 
@@ -591,16 +601,18 @@ def cliff(name, w, d, h, n):
                 tall = h * r(.14, .38); z1 = min(z + tall, top_); aa = np.linspace(a0 + .015, a1 - .015, 4); out = f * S.rng.uniform(.95, 1.05, 4); pts = []
                 for zz, m in ((z - h * .02, 1.02), (z1 - .5, .97), (z1, .9)):
                     pts += [(math.cos(t) * w / 2 * o * m + lean * zz, math.sin(t) * d / 2 * o * m, zz + r(-.25, .25)) for t, o in zip(aa, out)] + [(math.cos((a0 + a1) / 2) * w * .1 + lean * zz, math.sin((a0 + a1) / 2) * d * .1, zz)]
-                T = S.hull(np.array(pts)); P.add("rock", T, S.paint(T, c * r(.92, 1.08), vary=.03, low=.78, top=MOSS * r(.85, 1.08), topat=.72)); m = (a0 + a1) / 2
+                T = S.hull(np.array(pts)); P.add("rock", T, c * r(.92, 1.08)); m = (a0 + a1) / 2
                 if r(0, 1) < .34 and z > 0: leaves(P, GREEN, (math.cos(m) * w * .5 * f * .9 + lean * z1, math.sin(m) * d * .5 * f * .9, z1 + .2), (r(2, 4.4), r(2, 3.6), r(1.2, 2.4)), 16, 1, 0)
                 z = z1; f *= r(.78, .97); k += 1
                 if f < .4: break
-        for k in range(9): a = r(0, 6.283); rock(P, "rock", CLIFF * r(.85, 1.12), (math.cos(a) * w * r(.5, .66), math.sin(a) * d * r(.5, .72), h * r(.02, .08)), (w * r(.07, .18), d * r(.09, .2), h * r(.05, .12)), 13, .09, turn(r(0, 90), r(-15, 15), r(-15, 15)), top=MOSS, topat=.7, low=.75)
+        for k in range(12): a = r(0, 6.283); rock(P, "rock", CLIFF * r(.85, 1.12), (math.cos(a) * w * r(.44, .6), math.sin(a) * d * r(.44, .66), h * r(.0, .1)), (w * r(.1, .24), d * r(.12, .28), h * r(.07, .17)), 13, .09, turn(r(0, 90), r(-15, 15), r(-15, 15)))
+        SC.carve(P, "rock", CLIFF, S.rng, v=max(w, h) / 105, tris=13000, melt=.9, chip=.45, crack=.8, bump=.06, strata=.8, moss=.74, thick=.45, top=MOSS, hang=60, foot=5, size=1.7)
 cliff("cliff_a", 24, 17, 26, 9); cliff("cliff_b", 20, 16, 36, 8); cliff("cliff_c", 28, 17, 20, 11); cliff("cliff_d", 18, 15, 46, 8); cliff("cliff_e", 32, 18, 13, 11)
 for i in range(3):
     @kit("boulder" + "abc"[i])
     def _(P):
-        rock(P, "rock", (CLIFF * .5 + MASON * .42), (0, 0, 1.6), (6.4, 5.2, 5.4), 13, .08, top=MOSS, topat=.6); rock(P, "rock", (CLIFF * .5 + MASON * .38), (3, -1.6, .6), (3, 2.6, 2.4), 11, .08, top=MOSS)
+        rock(P, "rock", (CLIFF * .5 + MASON * .42), (0, 0, 1.6), (6.4, 5.2, 5.4), 13, .08, top=MOSS, topat=.6); rock(P, "rock", (CLIFF * .5 + MASON * .38), (3, -1.6, .6), (3, 2.6, 2.4), 11, .08, top=MOSS); rock(P, "rock", (CLIFF * .5 + MASON * .4), (-2.2, 1.4, 1), (3.6, 3.4, 3.4), 12, .08)
+        SC.carve(P, "rock", CLIFF * .5 + MASON * .42, S.rng, v=.13, tris=5000, melt=.5, chip=.35, crack=.35, bump=.02, moss=.55, thick=.3, top=MOSS, hang=50, foot=2.5, size=.8)
 def tree(name, h, big, col, far=False):
     @kit(name)
     def _(P):
@@ -934,7 +946,7 @@ def write(out="out"):
         if n not in cache:
             P = ground() if n == "ground" else piece(n); size = np.mean([q["scale"] for q in PUT if q["piece"] == n] or [1]); rng = np.random.default_rng(len(cache))
             for m in ("rock", "stone", "bark", "wood", "planks"):
-                if m in P.g and n not in ("ground", "pebbles"): wear(P, m, size, rng, layers=m == "rock" and n.startswith("cliff"), dirt=16 if n.startswith("warden") and "_h" not in n else 0)
+                if m in P.g and n not in ("ground", "pebbles") and not (P.carved and m in ("rock", "stone") or n == "blight_tree"): wear(P, m, size, rng, layers=m == "rock" and n.startswith("cliff"), dirt=16 if n.startswith("warden") and "_h" not in n else 0)
             grain(P); cache[n] = save(n, P)
         a = math.radians(p["yaw"]); ca, sa = math.cos(a), math.sin(a); x, y, z = p["at"]
         for f, mid, size in cache[n]:

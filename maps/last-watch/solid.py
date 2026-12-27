@@ -11,7 +11,7 @@ def rgb(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255
 def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 class Piece:
-    def __init__(self): self.g = {}
+    def __init__(self): self.g, self.carved = {}, False
     def add(self, mat, P, C, N=None):
         """P: n x 3 x 3 points. C: one color, or n x 3 x 3."""
         P = np.asarray(P, float)
