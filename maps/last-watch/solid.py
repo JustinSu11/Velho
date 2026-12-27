@@ -68,7 +68,7 @@ def frame(a, b):
     return np.stack([s, np.cross(s, d), d], 1)     # columns: side, up, along
 
 def beam(P, color, a, b, w, d=None, mat="wood", **k):
-    a, b = np.asarray(a, float), np.asarray(b, float)
+    a, b = np.asarray(a, float), np.asarray(b, float); color = np.asarray(color) * rng.uniform(.8, 1.1) * (np.array([.94, 1.02, 1.1]) if rng.random() < .3 else 1)
     box(P, mat, color, (a + b) / 2, (w, d or w, np.linalg.norm(b - a)), frame(a, b), b=.1, j=.07, low=.85, **k)
 
 def tube(P, mat, color, path, radius, sides=8, rough=.1, cap=None, **k):
@@ -122,11 +122,11 @@ def leaves(P, colors, at, size, shards=70, leaf=1.5, level=2, mat="leaf"):
         k = np.clip(n[..., 2] * .55 + v[..., 2] * .35 + .35, 0, 1)[..., None]
         return np.where(k < .5, dark + (mid - dark) * k * 2, mid + (lit - mid) * (k - .5) * 2)
     f = np.repeat(unit(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]))[:, None], 3, 1); N = unit(f * .6 + T * .4)
-    P.add(mat, V * size + at, tone(V, N) * (1 + rng.uniform(-.06, .06, len(V)))[:, None, None], N)
+    P.add(mat, V * size + at, tone(V, N) * (1 + rng.uniform(-.16, .12, len(V)))[:, None, None], N)
     d = unit(rng.normal(size=(shards, 3)) * [1, 1, .8] + [0, 0, .15]); base = d * lump(d)[:, None]; base[:, 2] = np.where(base[:, 2] < 0, base[:, 2] * .55, base[:, 2])
     A = []; M = []; K = []
     for v, n in zip(base, d):
-        s = unit(np.cross(n, rng.normal(size=3))); o = unit(n * .5 + np.cross(n, s) * rng.choice([-1, 1]) + [0, 0, -.25]); L = leaf * rng.uniform(.7, 1.4); c = v * size * .97 + at
+        s = unit(np.cross(n, rng.normal(size=3))); o = unit(n * .3 + np.cross(n, s) * rng.choice([-1, 1]) + [0, 0, -.35]); L = leaf * rng.uniform(.7, 1.4); c = v * size * .97 + at
         a, b, t, r = c - o * L * .2, c + s * L * .36 + o * L * .4, c + o * L * 1.15, c - s * L * .36 + o * L * .4
-        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([n] * 3); K.append([tone(v, n) * rng.uniform(.92, 1.12)] * 3)
+        for q in ((a, b, t), (a, t, r), (a, t, b), (a, r, t)): A.append(q); M.append([n] * 3); K.append([tone(v, n) * rng.uniform(.62, .96)] * 3)
     P.add(mat, np.array(A), np.clip(K, 0, 1), np.array(M))

@@ -62,10 +62,17 @@ def faces(T, C):
 
 green = lambda c: c[1] > c[0] * 1.22 and c[1] > c[2] * 1.12
 
-def wear(P, mat, scale, rng, layers=False):
-    """Add the second pass to one material of a piece. scale: how big the piece stands in the world."""
+def wear(P, mat, scale, rng, layers=False, dirt=0.):
+    """Add the second pass to one material of a piece. scale: how big the piece stands in the world.
+    dirt: how high the damp, dark foot of it reaches, in studs."""
     T, N, C = (np.concatenate([l[i] for l in P.g[mat]]) for i in range(3)); s = 1 / scale; r = rng.uniform
     F, owner, beside = faces(T, C); tris, cols, nor = [], [], []
+    wide = np.array([f.area * scale / max(np.ptp(f.poly, 0).max(), 1e-6) for f in F]); near = defaultdict(float)
+    for a, b, _ in beside: near[owner[a]] = max(near[owner[a]], F[owner[b]].area)
+    k = np.ones(len(T))                                      # worn edges: every narrow slant is paler than the faces beside it
+    for i, o in owner.items():
+        if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = (1.32 if F[o].n[2] > -.2 else 1.05) * r(.88, 1.1)
+    P.g[mat] = [(T, N, np.clip(C * k[:, None, None], 0, 1))]
     def lay(f, q, tone, lift):
         if len(q) < 3 or not f.convex: return
         q = inside(q, f.poly)
@@ -97,6 +104,15 @@ def wear(P, mat, scale, rng, layers=False):
                 if b < hgt.min() or a > hgt.max(): continue
                 w = np.array([-g[1], g[0]]); wob = r(-.05, .05); g2 = g + w * wob
                 lay(f, clip(clip(f.poly, g2, b - o), -g2, o - a), tone * r(.96, 1.04), .05)
+        if dirt and abs(f.n[2]) < .8 and f.v[2] > .3:        # damp foot, then streaks that ran down with the rain
+            for top_, tone in ((dirt * r(.8, 1.2), .8), (dirt * r(.35, .5), .74)):
+                g = np.array([r(-.12, .12), f.v[2]]); lay(f, clip(f.poly, g, top_ * s - f.o[2]), tone, .03 if tone == .8 else .045)
+        if mat == "stone" and abs(f.n[2]) < .6 and A > 5:
+            for _ in range(min(int(A * .035 + r(0, 1)), 7)): p = spot(f); dab(f, np.array([p[0], p[1] + (f.poly[:, 1].max() - p[1]) * .5]), np.array([0, 1.]), r(2, 7) * s, r(.2, .6) * s, r(.7, .85), .055)
+        if mat in ("wood", "planks"):                        # splits along the grain and dark nail heads
+            q = f.poly - f.poly.mean(0); way = np.linalg.svd(q, full_matrices=False)[2][0]
+            for _ in range(min(int(A * .16 + r(0, 1)), 4)): dab(f, spot(f), way, r(1.2, 4.5) * s, r(.07, .2) * s, [.55, .7, 1.22][rng.integers(3)], .03)
+            continue
         big = 1 if A < 60 else 1.7                           # brush marks, larger on larger faces
         for _ in range(min(int(A * (.008 if layers else .13) + r(0, 1)), 5 if layers else 14)): dab(f, spot(f), unit(np.array([1., r(-.35, .35)])), r(.8, 3) * big * s, r(.25, .8) * big * s, [.84, .9, 1.1, 1.16][rng.integers(4)], .07)
         if A > 6 and r(0, 1) < (.45 if layers else .3):      # a crack that starts at an edge and thins out
