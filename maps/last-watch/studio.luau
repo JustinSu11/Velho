@@ -25,6 +25,17 @@ local function folder(name: string): Folder
 	return f
 end
 
+-- Sun shining past leaves turns them cream, whatever their color. So the normals of crowns, moss and ivy never
+-- face it. DoubleSided would flip those normals on the back, so such cards get a real back side instead.
+-- Green bushes keep the sun: they stand low and look good in it.
+local function isShy(name: string): boolean
+	if string.find(name, "_card") then
+		return name ~= "bush_card"
+	end
+	return string.find(name, "_leaf") ~= nil
+		and (string.find(name, "tree") or string.find(name, "^pine") or string.find(name, "^giant")) ~= nil
+end
+
 -- triangle files: a count, then points, normals and colors, three corners each
 local function readMesh(name: string): EditableMesh
 	local b = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".tri", true))
@@ -32,6 +43,7 @@ local function readMesh(name: string): EditableMesh
 	local normals, colors = 4 + count * 36, 4 + count * 72
 	local uvs = colors + count * 9
 	local cut = buffer.len(b) > uvs -- cut-outs carry their place in the picture too
+	local shy = isShy(name)
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "out of mesh memory at " .. name)
 	local points: { [string]: number } = {}
@@ -48,7 +60,11 @@ local function readMesh(name: string): EditableMesh
 				vec(4 + i * 12), buffer.readstring(b, normals + i * 12, 12), buffer.readstring(b, colors + i * 3, 3)
 			local key = string.format("%.3f,%.3f,%.3f", p.X, p.Y, p.Z)
 			points[key] = points[key] or mesh:AddVertex(p)
-			ways[w] = ways[w] or mesh:AddNormal(vec(normals + i * 12))
+			if not ways[w] then
+				local way = vec(normals + i * 12)
+				ways[w] =
+					mesh:AddNormal(if shy then (way * Vector3.new(0.6, 0, 0.6) - Vector3.yAxis * 0.8).Unit else way)
+			end
 			shades[s] = shades[s] or mesh:AddColor(Color3.fromRGB(string.byte(s, 1, 3)), 1)
 			v[k + 1], n[k + 1], c[k + 1] = points[key], ways[w], shades[s]
 		end
@@ -63,6 +79,12 @@ local function readMesh(name: string): EditableMesh
 					w[k + 1] = mesh:AddUV(Vector2.new(buffer.readf32(b, i), buffer.readf32(b, i + 4)))
 				end
 				mesh:SetFaceUVs(face, w)
+				if shy then
+					local back = mesh:AddTriangle(v[1], v[3], v[2])
+					mesh:SetFaceNormals(back, { n[1], n[3], n[2] })
+					mesh:SetFaceColors(back, { c[1], c[3], c[2] })
+					mesh:SetFaceUVs(back, { w[1], w[3], w[2] })
+				end
 			end
 		end
 	end
@@ -118,9 +140,7 @@ for mat, skin in scene.skins do
 	v.StudsPerTile = skin[2]
 	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
-	if skin[1] ~= "leaf" then -- with a roughness map, sunlit leaf edges burn out to white
-		v.RoughnessMapContent = if skin[1] == "ripple" then STILL else image("rough")
-	end
+	v.RoughnessMapContent = if skin[1] == "ripple" then STILL else image("rough")
 	v.Parent = MaterialService
 end
 
@@ -137,7 +157,7 @@ Lighting.GeographicLatitude = -28
 local SUN = Lighting:GetSunDirection()
 -- Tree crowns cast shadows, or the sun leaks through and leaves white slivers on the edges behind them.
 -- Only these let it through, where their shadow would fall on the middle.
-local OPEN: { [string]: boolean } = { tree_a = true, giant = true }
+local OPEN: { [string]: boolean } = { tree_a = true, tree_b = true, giant = true }
 local art, started = folder("Art"), os.clock()
 local first: { [string]: MeshPart } = {}
 for _, info in scene.parts do
@@ -171,10 +191,10 @@ for _, info in scene.parts do
 			or info.piece == "ground"
 		)
 		if mat == "card" then
-			made.DoubleSided = true
-			local s = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = image("card", SHADE) })
-			s.AlphaMode = Enum.AlphaMode.Transparency
-			s.Parent = made
+			made.DoubleSided = not isShy(info.mesh)
+			-- A SurfaceAppearance ignores the painted colors, so this is a plain texture.
+			made.TextureContent = image("card", SHADE)
+			made.Transparency = 0.02 -- at 0 the clear parts of the picture turn into solid boxes
 		end
 		first[info.mesh] = made
 		task.wait()
@@ -196,7 +216,11 @@ for _, info in scene.parts do
 	then
 		local lands = p.Position - SUN * (p.Position.Y / SUN.Y)
 		local reach = 55 + math.max(p.Size.X, p.Size.Z) / 2
-		p.CastShadow = not (far and OPEN[info.piece] and Vector2.new(lands.X, lands.Z).Magnitude < reach)
+		p.CastShadow = not (
+			p.Position.Z < -120
+			and OPEN[info.piece]
+			and Vector2.new(lands.X, lands.Z).Magnitude < reach
+		)
 	end
 	p.Parent = art
 end
@@ -366,12 +390,24 @@ end
 local PALE = Color3.fromRGB(206, 232, 226)
 local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
 for _, l in scene.lights do
+	local at = Vector3.new(l.at[1], l.at[2], l.at[3])
+	if l.kind == "pale" then -- lower and nearer the middle, or it burns white spots into the treetops
+		at = Vector3.new(at.X * 0.92, at.Y - 18, at.Z * 0.92)
+	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
 		Range = l.range,
 		Brightness = l.strong,
 		Shadows = false,
-	}, anchor(Vector3.new(l.at[1], l.at[2], l.at[3])))
+	}, anchor(at))
+end
+-- cool light on the trees and cliff behind the camp, so that its fire stands out
+for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
+	fx(
+		"PointLight",
+		{ Color = Color3.fromRGB(150, 196, 232), Range = 46, Brightness = 1.1, Shadows = false },
+		anchor(at)
+	)
 end
 for _, f in scene.fires do
 	local at, big = Vector3.new(f[1], f[2], f[3]), math.clamp(f[4], 1.6, 9)
@@ -481,7 +517,7 @@ for y = 0, 3 do
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
-for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { 0, -4, 34 } } do
+for _, sh in { { -60, -30, 26 }, { 66, 58, 22 }, { -24, -8, 18 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	fx("Beam", {
