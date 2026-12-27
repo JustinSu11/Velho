@@ -241,7 +241,7 @@ end
 local function wash(info: any): Color3
 	local t = info.tint
 	if string.find(info.piece, "^stone_") then
-		return Color3.new(0.84, 0.82, 0.78) -- the standing stones: less chalky
+		return Color3.new(0.68, 0.68, 0.64) -- the standing stones: less chalky
 	elseif info.piece == "warden_shy" then
 		return Color3.new(t * 0.6, t * 0.63, t * 0.66) -- the left giant of the middle view stands back in the haze
 	elseif info.piece == "warden_broken" then
@@ -451,16 +451,16 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 3.6
+L.Brightness = 3
 L.Ambient = Color3.fromRGB(116, 134, 158)
-L.OutdoorAmbient = Color3.fromRGB(138, 160, 184)
+L.OutdoorAmbient = Color3.fromRGB(112, 138, 166)
 L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.25
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(130, 157, 168) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(104, 134, 148) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
@@ -531,7 +531,7 @@ local function anchor(at: Vector3, size: Vector3?): Part
 	}, air)
 end
 local PALE = Color3.fromRGB(226, 222, 234)
-local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(178, 255, 70)
+local WARM, SICK = Color3.fromRGB(255, 186, 116), Color3.fromRGB(120, 255, 60)
 for _, l in scene.lights do
 	local at = Vector3.new(l.at[1], l.at[2], l.at[3])
 	if l.kind == "pale" then -- lower and nearer the middle, or it burns white spots into the treetops
@@ -547,7 +547,7 @@ for _, l in scene.lights do
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
-		Range = if l.kind == "sick" then l.range * 0.6 else l.range, -- further out it paints the standing stones yellow
+		Range = if l.kind == "sick" then l.range * 0.8 else l.range,
 		Brightness = strong,
 		Shadows = false,
 	}, anchor(at))
