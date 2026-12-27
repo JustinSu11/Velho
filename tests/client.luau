@@ -31,6 +31,13 @@ end
 local function spawn(f, ...)
 	run(coroutine.create(f), ...)
 end
+local function sleep(seconds: number?)
+	local start = M.clock
+	repeat
+		coroutine.yield()
+	until M.clock - start >= (seconds or 0)
+	return M.clock - start
+end
 local delays = {}
 
 -- One computer: the server or a player's device. Each has its own services and modules.
@@ -78,6 +85,7 @@ local function computer(scriptPath: string, clientModules: boolean)
 	}
 	env.task = {
 		spawn = spawn,
+		wait = sleep,
 		delay = function(t, f)
 			table.insert(delays, { M.clock + t, f })
 		end,
@@ -122,6 +130,10 @@ local function computer(scriptPath: string, clientModules: boolean)
 		local remotes = inst("Folder")
 		remotes.Name = "Remotes"
 		remotes.Parent = main
+		local save = inst("ModuleScript")
+		save.Name = "Save"
+		save.Parent = main
+		paths[save] = load("../src/server/Save.luau", save)
 		modules("../src/server/Remotes", remotes)
 	end
 	side.need = function(name: string)
@@ -177,8 +189,24 @@ serverPlayers._x.GetPlayers = function()
 	end
 	return r
 end
+-- Alone it is a Studio test of an unpublished place, where nothing can be saved. Together it is a real server.
 server.game:GetService("RunService")._x.IsStudio = function()
-	return true
+	return PLAYERS == 1
+end
+local store = M.store(sleep)
+server.game:GetService("DataStoreService")._x.GetDataStore = function(_, name)
+	assert(PLAYERS > 1, "You must publish this place to the web to access DataStore.")
+	assert(name == "Players", name)
+	return store
+end
+local sessions = 0
+server.game:GetService("HttpService")._x.GenerateGUID = function()
+	sessions += 1
+	return "session" .. sessions
+end
+local shutdown
+server.game.BindToClose = function(_, f)
+	shutdown = f
 end
 local World = server.need("World")
 local world, worldNew = nil, World.new
@@ -228,6 +256,9 @@ local function join(id: number)
 	c.seen.UserId = id
 	c.seen.DisplayName = "Player" .. -id
 	c.seen._x.Character = far
+	c.seen._x.Kick = function(_, why)
+		c.kicked = why
+	end
 	c.seen.Parent = serverPlayers
 	local me = inst("Player")
 	me.UserId = id
@@ -812,6 +843,8 @@ if PLAYERS == 2 then
 	-- Two new players, so checkpoints the bots earned don't change what follows.
 	leave(clients[2])
 	leave(clients[1])
+	wait(1)
+	store.entries = {}
 	local a, b = join(-1), join(-2)
 	wait(3)
 	-- joining in the middle of a fight, and a full server
@@ -1090,9 +1123,12 @@ if PLAYERS == 2 then
 	clearFloor({ b, late })
 	goOn({ b, late })
 	assert(world.depth == 5 and world.kind == "Arena", "the boss is on floor 5")
+	store.delay = 3
 	clearFloor({ b, late })
 	local _, title = menu(b)
 	assert(title == "Checkpoint 5 secured", title)
+	assert(store.entries["Player_-2"].value.checkpoint == 5, "it's stored before the screen says so")
+	store.delay = 0.2
 	once(b, "checkpoint")
 	assert(#menu(late) == 0, "joining late earns no checkpoint")
 	button(b, "Keep climbing")
@@ -1159,8 +1195,85 @@ if PLAYERS == 2 then
 		end),
 		"nobody left standing ends the climb"
 	)
+
+	-- coming back: a has checkpoint 5, a longer wand and whatever they picked
+	local mine, kept = cards(-1), store.entries["Player_-1"].value
+	assert(kept.checkpoint == 5, "the checkpoint was stored when the boss fell")
 	leave(a)
 	wait(1)
+	kept = store.entries["Player_-1"]
+	assert(kept.meta.lock == nil, "leaving lets go of the save")
+	a = join(-1)
+	a.idle = true
+	wait(3)
+	assert(world.depth == 6 and world.players[-1].state == "up", "back above their own checkpoint")
+	assert(cards(-1) == mine, "with the same wands: " .. cards(-1))
+	assert(world.players[-1].charge == 0, "but without their charge")
+
+	-- leaving with a spell still to pick, and a bag of more than 200
+	killAll()
+	assert(
+		wait(5, function()
+			return #menu(a) > 0
+		end),
+		"loot"
+	)
+	leave(a)
+	wait(1)
+	local bag = store.entries["Player_-1"].value.bag
+	assert(#bag == #kept.value.bag + 1, "the first of the three is theirs")
+	assert(store.entries["Player_-1"].value.materials >= kept.value.materials, "and the materials")
+	for _ = 1, 300 do
+		table.insert(bag, "Oil")
+	end
+	a = join(-1)
+	a.idle = true
+	wait(3)
+	world.cleared = true
+	local swapped = {}
+	for i, w in world.players[-1].wands do
+		swapped[i] = table.clone(w.cards)
+	end
+	swapped[2][2], bag[#bag] = "Oil", swapped[2][2]
+	local newBag = {}
+	for _, id in bag do
+		if id then
+			table.insert(newBag, id)
+		end
+	end
+	a.remotes.Act:FireServer("gear", swapped, newBag)
+	wait(0.5)
+	assert(world.players[-1].wands[2].cards[2] == "Oil", "a huge bag still works: " .. cards(-1))
+
+	-- a server that closes saves everyone
+	spawn(shutdown)
+	wait(1)
+	assert(store.entries["Player_-1"].value.wands[2].cards[2] == "Oil", "the shutdown saved the edit")
+	assert(store.entries["Player_-1"].meta.lock == nil, "and let go")
+	leave(a)
+	wait(1)
+
+	-- no save, no game: better than starting over by surprise
+	local before = store.entries["Player_-1"]
+	store.fail = function()
+		return true
+	end
+	a = join(-1)
+	wait(20)
+	assert(not a.sim and a.kicked and a.kicked:find("Nothing is lost"), "they hear why")
+	leave(a)
+	wait(1)
+	assert(store.entries["Player_-1"] == before, "and the save is untouched")
+	store.fail = nil
+
+	-- gone before their save arrived
+	store.delay = 2
+	a = join(-1)
+	wait(1)
+	leave(a)
+	wait(6)
+	assert(store.entries["Player_-1"].meta.lock == nil, "nothing stays locked")
+	assert(store.entries["Player_-1"].value.checkpoint == 5, "or gets lost")
 	print("co-op situations fine")
 end
 assert(frames < 270 or panels > 0, "nobody got a P panel reading")

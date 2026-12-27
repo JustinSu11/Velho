@@ -6,7 +6,7 @@ Justin wants the work and its token cost shared, so each side has three pieces t
 
 | Piece | Side | Status | Owns |
 | --- | --- | --- | --- |
-| **Saving:** checkpoints, wands, cards, materials and best times survive leaving | Claude | ready | `src/server/`, new `src/server/Save.luau`, `tests/save_test.luau`, `tests/client.luau`, `tests/mock.luau`, the SAVE block in Config |
+| **Saving:** checkpoints, wands, cards, materials and best times survive leaving | Claude | done, tested with a fake store. Real saving waits for the shared place | `src/server/`, new `src/server/Save.luau`, `tests/save_test.luau`, `tests/client.luau`, `tests/mock.luau`, the SAVE block in Config |
 | **Fight on a grand floor:** the materials, enemies and drawing work on a floor over 200 studs wide, with a benchmark first | Claude | ready | `Sim`, `World`, `Sync`, `Snap`, `Projectiles`, `Voxels` |
 | **The Last Watch:** the first fight floor's art and its scoring | Claude | working | `maps/last-watch/` |
 | **Floors 6 and up:** new threats instead of floors 1 to 5 again | Astra | ready, [request](handoff/D12270028-floors-6-and-up.md) | `Enemies`, `Rooms`, `Tower`, `Creatures`, `Fx`, ENEMIES, WAVES and TOWER in Config, their tests |
@@ -29,6 +29,8 @@ Shapes for this round:
 ```lua
 -- Save (Claude). One plain table for each player: numbers, strings, true or
 -- false, and lists without gaps. A failed load never gets saved over.
+-- wands is { { cards = { "Spark", false } }, ... }, where false is an empty slot.
+-- On the server these are fields of p in init.server.luau. Change p, and it gets saved.
 { version = 1, checkpoint, materials, gold, wands, bag, best, gear = {}, worn = {} }
 
 -- Gear (Astra). Rules only: no DataStore, no Roblox parts. An item goes into a

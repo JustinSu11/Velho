@@ -93,7 +93,15 @@ return {
 		CHARGE_LOSS = 10, -- points spent by the revived player
 	},
 
-	SAVE = {}, -- what survives leaving the game
+	SAVE = { -- what survives leaving the game
+		VERSION = 1, -- only a person changes the save format
+		STORE = "Players", -- Studio uses its own, so a test never touches real progress
+		AUTOSAVE_SECONDS = 60,
+		LOCK_SECONDS = 180, -- after a crash, this long until another server may open the save. Longer than two autosaves
+		TRIES = 5, -- waits of 1, 2, 4 and 8 seconds in between
+		CHECKPOINT_SECONDS = 5, -- the longest the checkpoint screen waits for its save
+		SHUTDOWN_SECONDS = 25, -- Roblox stops a closing server after 30
+	},
 
 	GEAR = {}, -- drops, armor and what materials buy
 }

@@ -332,6 +332,58 @@ function M.pack(...)
 	end
 	return r
 end
+-- A data store that only keeps what the real one could: plain tables, no gaps, no
+-- endless numbers. It is slow, and it fails when told to.
+function M.store(wait: (number) -> ())
+	local s = { entries = {}, calls = 0, delay = 0.2 }
+	local function plain(v)
+		assert(type(v) ~= "number" or (v == v and math.abs(v) < math.huge), "not a real number")
+		assert(typeof(v) ~= "Vector3" and type(v) ~= "buffer", "only plain values can be saved")
+		if type(v) == "table" then
+			for _, x in v do
+				plain(x)
+			end
+		end
+	end
+	local function copy(v)
+		plain(v)
+		return wire(v, {})
+	end
+	-- fail(key): true fails before anything is written, "after" once it is written.
+	function s:UpdateAsync(key, change)
+		s.calls += 1
+		wait(s.delay)
+		local how = s.fail and s.fail(key)
+		assert(how ~= true, "the store is down")
+		local function ask()
+			local e = s.entries[key]
+			local info = e and {
+				GetMetadata = function()
+					return copy(e.meta)
+				end,
+			}
+			local co = coroutine.create(change)
+			local r = table.pack(coroutine.resume(co, e and copy(e.value), info))
+			assert(r[1], r[2])
+			assert(coroutine.status(co) == "dead", "the callback can't wait")
+			return r[2], r[3], r[4]
+		end
+		local value, users, meta = ask()
+		if s.between then -- another server wrote in between, so Roblox asks again
+			local f = s.between
+			s.between = nil
+			f()
+			value, users, meta = ask()
+		end
+		if value == nil then
+			return nil
+		end
+		s.entries[key] = { value = copy(value), users = copy(users or {}), meta = copy(meta or {}) }
+		assert(how ~= "after", "the answer got lost")
+		return copy(value)
+	end
+	return s
+end
 M.typeCheckedDatatype = function(c, p)
 	return findProp(c, p)
 end

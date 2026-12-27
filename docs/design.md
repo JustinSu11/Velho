@@ -244,7 +244,10 @@ If the first and third marks both fail after one round of tuning, stop or change
 | Whoever joins after a floor is cleared gets nothing for that floor | They missed the fight |
 | When two players help, the one who started the revive gets the credit | Only their 3 seconds count |
 | Joining after floor 1 of a set of five earns loot but no checkpoint | Same rule as for fallen players |
-| Return shows a screen, and checkpoints and cards last until you leave the server | Stand-ins until the Sanctuary and saving exist |
+| Return shows a screen | Stand-in until the Sanctuary exists |
+| If a save can't be loaded, you are sent out with a message instead of starting from nothing | An evening of play that isn't saved is worse than joining again |
+| Leaving before you pick a spell gives you the first of the three | Same as when the group moves on without you |
+| After a server crash you can join again within 3 minutes, and lose at most the last minute | A save opens on one server at a time, so items can't be copied |
 | Floors 6 and up reuse the waves of floors 1 to 5 | Stand-in until there are more themes |
 
 ## Sources

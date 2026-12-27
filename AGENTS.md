@@ -62,6 +62,7 @@ This saves tokens: each message sends its whole conversation again, and old work
 | Path | In Studio | For |
 |---|---|---|
 | `src/server/init.server.luau` | `ServerScriptService.Server` | Runs the fight for up to 4 players |
+| `src/server/Save.luau` | `ServerScriptService.Server.Save` | Loads and saves what players keep, on one server at a time |
 | `src/server/Remotes/` | `ServerScriptService.Server.Remotes` | The only place that receives messages from players. `Net` lists them all |
 | `src/client/` | `StarterPlayerScripts.Main` | Draws the game and sends input: Voxels, Hud, Fx, Creatures |
 | `src/shared/` | `ReplicatedStorage.Game` | Rules, tuning numbers, and what gets sent to players (Sync, Snap). No secrets |
@@ -167,6 +168,7 @@ Publishing, spending Robux, inviting anyone new, what a player gets for real mon
 ## Status
 
 - Playable now: a block-art tower climb for 1 to 4 players. Five floors with a boss on the fifth, then return or keep climbing. Reviving by hand, an elite, floor times, Arcane Charge, 10 cards, 7 materials, 3 enemy types, 2 wands.
+- Built, not tried on Roblox: saving. It needs the shared place.
 - Not tried yet: online play, phones, how hard or how fun it is.
 - Next: round 2 in [docs/split.md](docs/split.md). The 5-person playtest and a real phone test need people.
-- Not built: the Sanctuary, saving, gear, the market, final art and sound.
+- Not built: the Sanctuary, gear, the market, final art and sound.
