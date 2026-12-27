@@ -40,8 +40,26 @@ end
 local faces: { [string]: Vector3 } = {}
 local RIM = Color3.fromRGB(150, 112, 66) -- the edge of the oil, or it's a dark spot on dark ground
 
+-- how much of its painted color a corner keeps, by its height in the world, or nil where paint stays as it is
+local function toner(name: string): ((number) -> Color3)?
+	local function between(low: number, high: number, foot: Color3, top: Color3): (number) -> Color3
+		return function(y: number): Color3
+			return foot:Lerp(top, math.clamp((y - low) / (high - low), 0, 1))
+		end
+	end
+	if string.find(name, "^stone_%a_stone") then -- the standing stones: less chalky, and earth has crept up their feet
+		return between(-0.5, 5, Color3.new(0.8, 0.68, 0.54), Color3.new(0.85, 0.85, 0.83))
+	elseif string.find(name, "^warden_lit_stone") then -- they fall dark below their bowls, so the gate stays the brightest
+		return between(20, 50, Color3.new(0.5, 0.52, 0.56), Color3.new(1, 1, 1))
+	elseif string.find(name, "^warden.*_stone") then
+		return between(12, 34, Color3.new(0.84, 0.74, 0.62), Color3.new(0.85, 0.85, 0.85))
+	end
+	return nil
+end
+
 -- triangle files: a count, then points, normals and colors, three corners each
-local function readMesh(name: string): EditableMesh
+local function readMesh(name: string, height: number): EditableMesh
+	local tone = toner(name)
 	local b = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".tri", true))
 	local count = buffer.readu32(b, 0)
 	local normals, colors = 4 + count * 36, 4 + count * 72
@@ -91,10 +109,20 @@ local function readMesh(name: string): EditableMesh
 				end
 				ways[w] = mesh:AddNormal(way)
 			end
+			local worn = Color3.new(1, 1, 1)
+			if tone then
+				local y = math.round((p.Y + height) / 2) * 2 -- in steps, or every corner needs a color of its own
+				worn = tone(y)
+				s ..= y
+			end
 			if not shades[s] then
 				local red, green, blue = string.byte(s, 1, 3)
 				shades[s] = mesh:AddColor(
-					Color3.fromRGB(math.min(red * lift, 255), math.min(green * lift, 255), math.min(blue * lift, 255)),
+					Color3.fromRGB(
+						math.min(red * lift * worn.R, 255),
+						math.min(green * lift * worn.G, 255),
+						math.min(blue * lift * worn.B, 255)
+					),
 					1
 				)
 			end
@@ -136,23 +164,19 @@ local function readMesh(name: string): EditableMesh
 				rim[tonumber(p) :: number], rim[tonumber(q) :: number] = true, true
 			end
 		end
-		local near: { [number]: boolean } = {} -- one ring further in
+		local near: { [number]: boolean } = {} -- the outermost corners lie under the ground, so the next ring gets the color too
 		for _, f in oil do
 			if rim[f[2]] or rim[f[3]] or rim[f[4]] then
 				near[f[2]], near[f[3]], near[f[4]] = true, true, true
 			end
 		end
-		local bright, half = mesh:AddColor(RIM, 1), mesh:AddColor(RIM:Lerp(Color3.fromRGB(90, 66, 44), 0.35), 1)
-		local up, down = mesh:AddNormal(Vector3.yAxis), mesh:AddNormal(-Vector3.yAxis)
+		local dull = mesh:AddColor(RIM, 1) -- its normals keep facing down: facing up, a lamp left a white glint on it
 		for _, f in oil do
-			local c, n = {}, {}
+			local c = {}
 			for k = 1, 3 do
-				local p = f[k + 1]
-				c[k] = if rim[p] then bright elseif near[p] then half else f[k + 4]
-				n[k] = if rim[p] or near[p] then up else down -- the rim may catch the light
+				c[k] = if near[f[k + 1]] then dull else f[k + 4]
 			end
 			mesh:SetFaceColors(f[1], c)
-			mesh:SetFaceNormals(f[1], n)
 		end
 	end
 	local sum, n = Vector3.zero, 0
@@ -248,7 +272,7 @@ for _, info in scene.parts do
 	local mat: string = scene.meshes[info.mesh].mat
 	local made = first[info.mesh]
 	if not made then
-		local editable = readMesh(info.mesh)
+		local editable = readMesh(info.mesh, info.pos[2])
 		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(editable))
 		assert(ok == Enum.CreateContentResult.Success, "content: " .. info.mesh)
 		editable:Destroy()
@@ -292,6 +316,9 @@ for _, info in scene.parts do
 	end
 	if string.find(info.mesh, "^warden_shy_stone") then
 		p.Color = Color3.new(info.tint * 0.52, info.tint * 0.57, info.tint * 0.6) -- the left giant of the middle view stands back in the haze
+	end
+	if string.find(info.mesh, "^warden_broken_stone") then
+		p.Color = Color3.new(info.tint * 0.42, info.tint * 0.42, info.tint * 0.44) -- the sun hits it, and it is the first thing at the left edge
 	end
 	if info.mesh == "wall_c_stone" and info.pos[1] > 0 then
 		p.Color = Color3.new(0.5, 0.5, 0.52) -- sun and campfire both reach this wall
@@ -491,10 +518,18 @@ for _, l in scene.lights do
 	if l.kind == "pale" then -- lower and nearer the middle, or it burns white spots into the treetops
 		at = Vector3.new(at.X * 0.92, at.Y - 18, at.Z * 0.92)
 	end
+	local strong: number = l.strong
+	if l.kind == "pale" then
+		strong *= 0.4
+	elseif at.Z < -105 and at.Y < 20 then -- behind the arch, the brightest spot of the way on
+		strong *= 1.5
+	elseif l.range == 50 then -- the campfire
+		strong *= 1.3
+	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
 		Range = if l.kind == "sick" then l.range * 0.6 else l.range, -- further out it paints the standing stones yellow
-		Brightness = if l.kind == "pale" then l.strong * 0.4 else l.strong,
+		Brightness = strong,
 		Shadows = false,
 	}, anchor(at))
 end
@@ -530,6 +565,27 @@ for _, info in scene.parts do
 			Shadows = false,
 		}, lamp)
 	end
+end
+-- a lamp from one place to another
+local function aim(from: Vector3, to: Vector3, name: string, props: { [string]: any })
+	local lamp = anchor(from)
+	lamp.CFrame = CFrame.lookAt(from, to)
+	lamp.Name = name
+	local light = fx("SpotLight", { Face = Enum.NormalId.Front, Shadows = false }, lamp)
+	for k, v in props do
+		light[k] = v
+	end
+end
+-- the campfire on the tent and the crate next to it
+aim(Vector3.new(64, 5, 51), Vector3.new(73, 5, 61), "Camp", { Color = WARM, Range = 26, Angle = 110, Brightness = 4 })
+-- a weak cool edge on both sides of the giant behind the camp, or it sinks into the trunks
+for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
+	aim(at, Vector3.new(121, 48, 62), "Edge", {
+		Color = Color3.fromRGB(150, 190, 255),
+		Range = 58,
+		Angle = 80,
+		Brightness = 3.5,
+	})
 end
 -- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
 for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
@@ -651,19 +707,27 @@ for y = 0, 3 do
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
-for _, sh in { { 66, 58, 22 }, { -37, -8, 11 } } do
+-- foot, width, how clear, and the light where it lands. The left one is four uneven rays.
+for _, sh in
+	{
+		{ 66, 58, 22, 0.74, 80 },
+		{ -48, -11, 3.5, 0.8, 0 },
+		{ -41, -7, 6, 0.7, 40 },
+		{ -33, -9, 2.5, 0.83, 0 },
+		{ -27, -5, 4, 0.77, 0 },
+	}
+do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
-	local above = anchor(Vector3.new(sh[1], 24, sh[2]))
-	above.Name = "Landing"
-	fx("SpotLight", { -- the faint pool of light where it lands
-		Color = Color3.fromRGB(255, 244, 206),
-		Range = 40,
-		Angle = sh[3] * 3.6,
-		Brightness = 1,
-		Face = Enum.NormalId.Bottom,
-		Shadows = false,
-	}, above)
+	if sh[5] > 0 then -- the faint pool of light where it lands
+		local at = Vector3.new(sh[1], 24, sh[2])
+		aim(at, at - Vector3.yAxis + Vector3.zAxis * 0.01, "Landing", {
+			Color = Color3.fromRGB(255, 244, 206),
+			Range = 40,
+			Angle = sh[5],
+			Brightness = 2,
+		})
+	end
 	fx("Beam", {
 		Attachment0 = fx("Attachment", {}, top),
 		Attachment1 = fx("Attachment", {}, foot),
@@ -681,8 +745,8 @@ for _, sh in { { 66, 58, 22 }, { -37, -8, 11 } } do
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.25, 1),
-			NumberSequenceKeypoint.new(0.55, 0.74),
-			NumberSequenceKeypoint.new(0.8, 0.8),
+			NumberSequenceKeypoint.new(0.55, sh[4]),
+			NumberSequenceKeypoint.new(0.8, sh[4] + 0.06),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
