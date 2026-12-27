@@ -36,6 +36,10 @@ local function isShy(name: string): boolean
 		and (string.find(name, "tree") or string.find(name, "^pine") or string.find(name, "^giant")) ~= nil
 end
 
+-- where each giant's face is, measured from the middle of its mesh: its eyes and mouth are the only dark parts up there
+local faces: { [string]: Vector3 } = {}
+local RIM = Color3.fromRGB(255, 214, 140) -- the edge of the oil, or it's a dark spot on dark ground
+
 -- triangle files: a count, then points, normals and colors, three corners each
 local function readMesh(name: string): EditableMesh
 	local b = buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".tri", true))
@@ -55,7 +59,22 @@ local function readMesh(name: string): EditableMesh
 	local function vec(at: number): Vector3
 		return Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 	end
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	local dark: { Vector3 } = {}
+	local giant = string.find(name, "^warden.*_stone_1$") ~= nil
+	local oil: { { number } } = {}
+	local shared: { [string]: number } = {} -- how many triangles use an edge: at the rim it's one
 	for t = 0, count - 1 do
+		if giant then
+			local p, sum = vec(4 + t * 36), 0
+			low, high = low:Min(p), high:Max(p)
+			for i = colors + t * 9, colors + t * 9 + 8 do
+				sum += buffer.readu8(b, i)
+			end
+			if sum < 60 * 9 then
+				table.insert(dark, p)
+			end
+		end
 		local v: { number }, n: { number }, c: { number } = {}, {}, {}
 		for k = 0, 2 do
 			local i = t * 3 + k
@@ -85,6 +104,14 @@ local function readMesh(name: string): EditableMesh
 			local face = mesh:AddTriangle(v[1], v[2], v[3])
 			mesh:SetFaceNormals(face, n)
 			mesh:SetFaceColors(face, c)
+			if name == "ground_oil" then
+				table.insert(oil, { face, v[1], v[2], v[3], c[1], c[2], c[3] })
+				for k = 1, 3 do
+					local p, q = v[k], v[k % 3 + 1]
+					local edge = math.min(p, q) .. " " .. math.max(p, q)
+					shared[edge] = (shared[edge] or 0) + 1
+				end
+			end
 			if cut then
 				local w: { number } = {}
 				for k = 0, 2 do
@@ -100,6 +127,43 @@ local function readMesh(name: string): EditableMesh
 				end
 			end
 		end
+	end
+	if #oil > 0 then
+		local rim: { [number]: boolean } = {}
+		for edge, uses in shared do
+			if uses == 1 then
+				local p, q = string.match(edge, "(%d+) (%d+)")
+				rim[tonumber(p) :: number], rim[tonumber(q) :: number] = true, true
+			end
+		end
+		local near: { [number]: boolean } = {} -- one ring further in
+		for _, f in oil do
+			if rim[f[2]] or rim[f[3]] or rim[f[4]] then
+				near[f[2]], near[f[3]], near[f[4]] = true, true, true
+			end
+		end
+		local bright, half = mesh:AddColor(RIM, 1), mesh:AddColor(RIM:Lerp(Color3.fromRGB(90, 66, 44), 0.35), 1)
+		local up, down = mesh:AddNormal(Vector3.yAxis), mesh:AddNormal(-Vector3.yAxis)
+		for _, f in oil do
+			local c, n = {}, {}
+			for k = 1, 3 do
+				local p = f[k + 1]
+				c[k] = if rim[p] then bright elseif near[p] then half else f[k + 4]
+				n[k] = if rim[p] or near[p] then up else down -- the rim may catch the light
+			end
+			mesh:SetFaceColors(f[1], c)
+			mesh:SetFaceNormals(f[1], n)
+		end
+	end
+	local sum, n = Vector3.zero, 0
+	for _, p in dark do
+		if p.Y > high.Y - (high.Y - low.Y) * 0.25 then
+			sum += p
+			n += 1
+		end
+	end
+	if n > 0 then
+		faces[name] = (sum / n - (low + high) / 2) / (high - low) -- as a share of the mesh's size
 	end
 	return mesh
 end
@@ -226,6 +290,9 @@ for _, info in scene.parts do
 	if string.find(info.mesh, "^warden") and mat == "stone" and not string.find(info.mesh, "_lit") then
 		p.Color = Color3.new(info.tint, info.tint * 0.95, info.tint) -- less green than the tint above gives
 	end
+	if string.find(info.mesh, "^warden_shy_stone") then
+		p.Color = Color3.new(info.tint * 0.52, info.tint * 0.57, info.tint * 0.6) -- the left giant of the middle view stands back in the haze
+	end
 	if info.mesh == "wall_c_stone" and info.pos[1] > 0 then
 		p.Color = Color3.new(0.5, 0.5, 0.52) -- sun and campfire both reach this wall
 	end
@@ -350,8 +417,9 @@ L.ShadowSoftness = 0.25
 L.GlobalShadows = true
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = Color3.fromRGB(96, 142, 140)
-L.FogStart = 60
-L.FogEnd = 540
+-- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
+L.FogStart = 90
+L.FogEnd = 440
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
@@ -430,19 +498,35 @@ for _, l in scene.lights do
 		Shadows = false,
 	}, anchor(at))
 end
--- each giant's head is a mesh of its own: a lamp from below the chin's height lights the face, not the body
+-- a lamp from below the chin's height lights each giant's face, not its body
 for _, info in scene.parts do
-	if string.find(info.mesh, "^warden") and string.find(info.mesh, "_stone_2$") then
-		local lit = info.mesh == "warden_lit_stone_2"
+	local face = faces[info.mesh]
+	if face then
+		local lit = string.find(info.mesh, "_lit") ~= nil
 		local head = Vector3.new(info.pos[1], info.pos[2], info.pos[3])
+			+ CFrame.Angles(0, math.rad(info.yaw), 0)
+				* (face * Vector3.new(info.size[1], info.size[2], info.size[3]))
 		local lamp = anchor(Vector3.new(head.X * 0.72, head.Y - 8, head.Z * 0.72))
-		lamp.CFrame = CFrame.lookAt(lamp.Position, head)
+		lamp.CFrame = CFrame.lookAt(lamp.Position, head + Vector3.new(0, 2, 0))
+		lamp.Name = "Face"
 		fx("SpotLight", {
 			Color = if lit then WARM else PALE,
 			Range = 60,
-			Angle = 42,
-			Brightness = if lit then 0.8 else 2.8,
+			Angle = 36,
+			Brightness = if lit then 0.8 else 2,
 			Face = Enum.NormalId.Front,
+			Shadows = false,
+		}, lamp)
+	end
+	if info.mesh == "post_lit_glass" then -- a warm pool on the ground under each lantern
+		local lamp = anchor(Vector3.new(info.pos[1], info.pos[2] - 0.5, info.pos[3]))
+		lamp.Name = "Pool"
+		fx("SpotLight", {
+			Color = WARM,
+			Range = 16,
+			Angle = 110,
+			Brightness = 5,
+			Face = Enum.NormalId.Bottom,
 			Shadows = false,
 		}, lamp)
 	end
@@ -563,18 +647,28 @@ for y = 0, 3 do
 	for x = 0, 127 do
 		local side = (x - 63.5) / 64
 		buffer.writeu32(fade, (y * 128 + x) * 4, 0xFFFFFF)
-		buffer.writeu8(fade, (y * 128 + x) * 4 + 3, (1 - side * side) ^ 3 * 255)
+		buffer.writeu8(fade, (y * 128 + x) * 4 + 3, (1 - side * side) ^ 5 * 255)
 	end
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
 for _, sh in { { 66, 58, 22 }, { -37, -8, 11 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
+	local above = anchor(Vector3.new(sh[1], 24, sh[2]))
+	above.Name = "Landing"
+	fx("SpotLight", { -- the faint pool of light where it lands
+		Color = Color3.fromRGB(255, 244, 206),
+		Range = 40,
+		Angle = sh[3] * 3.6,
+		Brightness = 1,
+		Face = Enum.NormalId.Bottom,
+		Shadows = false,
+	}, above)
 	fx("Beam", {
 		Attachment0 = fx("Attachment", {}, top),
 		Attachment1 = fx("Attachment", {}, foot),
-		Width0 = sh[3] * 0.8,
-		Width1 = sh[3] * 1.6,
+		Width0 = sh[3] * 1, -- the soft edges take up much of the width
+		Width1 = sh[3] * 2,
 		Segments = 20, -- with one, it only knows the clear ends and stays invisible
 		FaceCamera = true,
 		LightEmission = 0.5,
@@ -592,35 +686,6 @@ for _, sh in { { 66, 58, 22 }, { -37, -8, 11 } } do
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
-end
-
--- pale haze between the main trees and the cliffs: soft sheets that stand behind the giants
-for k = 0, 21 do
-	local a = k / 22 * 2 * math.pi
-	local foot = Vector3.new(math.cos(a) * 150, -5, math.sin(a) * 150)
-	local top = anchor(foot + Vector3.new(0, 125, 0))
-	fx("Beam", {
-		Attachment0 = fx("Attachment", {}, top),
-		Attachment1 = fx("Attachment", {}, anchor(foot)),
-		Width0 = 90,
-		Width1 = 90,
-		Segments = 20,
-		FaceCamera = true,
-		LightEmission = 0.1,
-		LightInfluence = 0,
-		TextureContent = SOFT,
-		TextureMode = Enum.TextureMode.Stretch,
-		TextureLength = 1,
-		TextureSpeed = 0,
-		Color = ColorSequence.new(Color3.fromRGB(150, 188, 178)),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.5, 0.8),
-			NumberSequenceKeypoint.new(0.85, 0.72),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	}, top).Name =
-		"Haze"
 end
 
 local cam = workspace.CurrentCamera
