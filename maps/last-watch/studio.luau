@@ -443,10 +443,10 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 3.3
-L.Ambient = Color3.fromRGB(104, 118, 132)
-L.OutdoorAmbient = Color3.fromRGB(126, 145, 158)
-L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
+L.Brightness = 3.6
+L.Ambient = Color3.fromRGB(116, 134, 158)
+L.OutdoorAmbient = Color3.fromRGB(138, 160, 184)
+L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
@@ -465,7 +465,7 @@ for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
 end
 fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.18, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.14, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
