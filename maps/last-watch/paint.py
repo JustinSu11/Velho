@@ -40,6 +40,10 @@ def stone(g):
     h = .5 + .35 * (noise(g, 30) - .5) + .3 * (noise(g, 9) - .5); f = strokes(g, h, 7000, 26, 8, -18, 24, .07); e, _ = cells(g, 9, 1, 90); crack = np.clip(1 - e / 2.6, 0, 1) * (noise(g, 30) > .55); chip, id_ = cells(g, 170, 1, 8); chip = np.clip(chip / 7, 0, 1) * (id_ > .9)
     v = .56 + .52 * f; v = v * (1 - .6 * crack) * (1 - .13 * chip) + .16 * np.clip(shift(crack, 2, 4) - crack, 0, 1) + .14 * np.clip(shift(chip, 0, 4) - chip, 0, 1); C = tint(v, (1.01, 1, .97)); run = np.clip(noise(g, 6, (1, 12)) * 2.5 - 1.5, 0, 1); C = mix(C, C * [.7, .74, .66], run * .7)
     return mix(C, tint(.62 + .4 * f, (.9, 1.02, .84)), np.clip(noise(g, 18) * 3 - 2.05, 0, 1) * .7), f * .6 - crack * .8 - chip * .5
+def flag(g):
+    """Paving that people walked on for ages: soft hollows, scratches, grit, hardly a crack."""
+    f = strokes(g, .5 + .5 * (noise(g, 34) - .5) + .22 * (noise(g, 6) - .5), 8000, 20, 9, 10, 70, .07); pit = np.clip(noise(g, 2.2) * 5 - 3.5, 0, 1); e, id_ = cells(g, 7, 1, 120); crack = np.clip(1 - e / 2.4, 0, 1) * (noise(g, 46) > .62); v = (.6 + .46 * f) * (1 - .3 * pit) * (1 - .55 * crack)
+    C = tint(v, (1.02, 1, .96)); C = mix(C, C * [.72, .8, .68], np.clip(noise(g, 28) * 3.2 - 1.9, 0, 1) * .8); return C, f * .5 - pit * .4 - crack * .7
 def bark(g):
     """Deep grooves that run up the trunk, plates between them, moss on some."""
     e, cell = cells(g, 90, 7.5, 20); groove = np.clip(1 - e / 17, 0, 1); f = strokes(g, .45 + .35 * (cell - .5) + .4 * (noise(g, 5, (1, 7)) - .5), 5200, 46, 6, 90, 7, .1); v = (.5 + .72 * f) * (1 - .72 * groove ** 1.3) + .22 * np.clip(shift(groove, 5, 0) - groove, 0, 1)
@@ -53,11 +57,11 @@ def wood(g):
     v = (.52 + .66 * f) * (1 - .55 * np.clip(knots, 0, 1)) * (1 - .7 * split); C = tint(v, (1.02, 1, .97)); gray = np.clip(noise(g, 34, (1, 2.4)) * 3 - 1.5, 0, 1); return mix(C, tint(v * 1.02, (.95, .99, 1.05)), gray * .7), f * .6 - split - knots * .3
 def earth(g):
     """Trodden soil: clods, small stones, leaf bits."""
-    f = strokes(g, .42 + .5 * (noise(g, 20) - .5) + .3 * (noise(g, 5) - .5), 9000, 17, 9, 0, 90, .08); e, id_ = cells(g, 420, 1, 6); s = np.clip(e / 6, 0, 1) * (id_ > .86) * (noise(g, 30) > .42); v = .52 + .66 * f; C = tint(v, (1.02, 1, .96)); C = mix(C, C * .5, np.clip(shift(s, 2, 4) - s, 0, 1)); C = mix(C, tint(.36 + .4 * id_ + .22 * f, (.97, 1, 1.03)), s * 1.4)
+    f = strokes(g, .42 + .5 * (noise(g, 20) - .5) + .3 * (noise(g, 5) - .5), 9000, 17, 9, 0, 90, .08); e, id_ = cells(g, 420, 1, 6); s = np.clip(e / 6, 0, 1) * (id_ > .93) * (noise(g, 30) > .42); v = .52 + .66 * f; C = tint(v, (1.02, 1, .96)); C = mix(C, C * .5, np.clip(shift(s, 2, 4) - s, 0, 1)); C = mix(C, tint(.36 + .4 * id_ + .22 * f, (.97, 1, 1.03)), s * 1.4)
     im = Image.fromarray(np.uint8(np.clip(C, 0, 1) * 255)); d = ImageDraw.Draw(im)
     for _ in range(90):
         x, y = g.uniform(14, N - 14, 2); a = g.random() * 6.28; L = g.uniform(5, 11); c, n = math.cos(a), math.sin(a); t = [(1, .82, .55), (.8, .62, .5), (.72, .8, .5)][g.integers(3)]; d.polygon([(x + c * u * L - n * w * L, y + n * u * L + c * w * L) for u, w in ((-1, 0), (0, -.42), (1, 0), (0, .42))], fill=tuple(int(q * 235) for q in t)); d.line([(x - c * L, y - n * L), (x + c * L, y + n * L)], fill=tuple(int(q * 150) for q in t))
-    return np.asarray(im) / 255., f * .5 + s * .9
+    return np.asarray(im) / 255., f * .55 + s * .3
 def grass(g):
     """Short blades on dark ground, in clumps of three tones."""
     base = .34 + .4 * noise(g, 24); im = Image.fromarray(np.uint8(np.clip(tint(strokes(g, base, 3000, 20, 9, 0, 90, .08), (.85, 1, .9)), 0, 1) * 255)); d = ImageDraw.Draw(im); H = np.zeros((N, N)); lum = noise(g, 26)
@@ -84,7 +88,7 @@ def ripple(g):
     """Still liquid: faint light lines that cross each other."""
     e, _ = cells(g, 30, 1, 46); line = np.clip(1 - e / 5, 0, 1) * noise(g, 30); f = .5 + .3 * (noise(g, 18) - .5); return tint(.72 + .2 * f + .5 * line, (.97, 1, 1.02)), f * .4 + line * .2
 
-ALL = dict(rock=(rock, 1.5), stone=(stone, 1.6), bark=(bark, 3.), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
+ALL = dict(rock=(rock, 1.5), stone=(stone, 1.6), bark=(bark, 3.), flag=(flag, 1.2), wood=(wood, 1.5), beam=(beam, 1.5), earth=(earth, 1.8), grass=(grass, 1.2), leaf=(leaf, 1.4), ripple=(ripple, 1.))
 def cutouts(g):
     """Four cut-outs with clear edges: two sprays of leaves, hanging ivy, and a fringe of moss."""
     M = N * 2; im = Image.new("RGBA", (M * 2, M * 2), (150, 172, 146, 0)); d = ImageDraw.Draw(im); f = lambda v, t=(.96, 1, .93): tuple(int(np.clip(v * k, 0, 1) * 255) for k in t) + (255,)
