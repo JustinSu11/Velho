@@ -444,8 +444,8 @@ pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
 L.Brightness = 2.6
-L.Ambient = Color3.fromRGB(96, 113, 124)
-L.OutdoorAmbient = Color3.fromRGB(122, 144, 152)
+L.Ambient = Color3.fromRGB(116, 132, 142)
+L.OutdoorAmbient = Color3.fromRGB(140, 161, 168)
 L.ColorShift_Top = Color3.fromRGB(255, 226, 170)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -608,7 +608,7 @@ for _, e in
 		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
 	}
 do
-	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 5 })
+	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = 20 })
 end
 -- weak cool light from both sides, and a little from the front, on the upper trunk of the acid tree, or it is a black shape
 for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48, 46, -14) } do
@@ -769,10 +769,10 @@ end
 
 -- Bright air behind what you should look at, so that its outline stands dark and clear against it, and a paler
 -- step between one row of trees and the next. Middle, width, height, how clear, color.
-local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 218, 158)
+local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.3, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -150), 170, 190, 0.14, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
