@@ -72,7 +72,11 @@ def wear(P, mat, scale, rng, layers=False, dirt=0.):
     k = np.ones(len(T))                                      # worn edges: every narrow slant is paler than the faces beside it
     for i, o in owner.items():
         if wide[o] < (1.6 if layers else .55) and near[o] > F[o].area * 1.6 and not green(F[o].color): k[i] = r(.97, 1.09)
-    P.g[mat] = [(T, N, np.clip(C * k[:, None, None], 0, 1))]
+    C = C * k[:, None, None]
+    for i, o in owner.items():                               # rain washes the top of every block and leaves the foot of it dark
+        f = F[o]
+        if mat != "bark" and abs(f.n[2]) < .75 and f.v[2] > .3 and not green(f.color) and (mat == "rock" or np.ptp(f.poly[:, 1]) < 3.5): v = (T[i] - f.o) @ f.v; lo, hi = f.poly[:, 1].min(), f.poly[:, 1].max(); C[i] = C[i] * (.74 + .4 * np.clip((v - lo) / max(hi - lo, 1e-6), 0, 1))[:, None]
+    P.g[mat] = [(T, N, np.clip(C, 0, 1))]
     def lay(f, q, tone, lift):
         if len(q) < 3 or not f.convex: return
         q = inside(q, f.poly)
