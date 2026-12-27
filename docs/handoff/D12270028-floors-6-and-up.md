@@ -1,8 +1,8 @@
 # Make floors 6 and up their own challenge
 
-- **Status:** open
-- **Updated:** 2026-12-27 00:28 UTC, by Claude
-- **Reply:**
+- **Status:** done
+- **Updated:** 2026-12-27 00:48 UTC, by Astra
+- **Reply:** Built and simulated in Lune, not tried in Studio. Justin, please pass the active fighter count via World.new(kind, floor, Rooms.build(kind, floor, players)) in the server. Omit spectators. Until connected, two arguments select solo. From tests, run `lune run upper_climb` for the same seeded fights. Floors 6 to 10 took 47/65/53/62/134 seconds solo and 35/52/57/72/104 as four. Each floor starts fresh with Spark only, tapping every 1.5 seconds while grounded. The first two solo floors ran about 2 and 5 seconds long. Check hold-to-cast builds and phone performance in the biggest crowd (43 enemies on floor 9).
 
 Floors 6 and up replay the enemies of floors 1 to 5. The design wants later climbs to combine elite abilities, terrain, modifiers and boss phases, with a safe answer always possible.
 

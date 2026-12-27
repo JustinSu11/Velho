@@ -2,6 +2,7 @@
 -- Enemy brains and movement on the cell grid. Drawing lives in the client.
 local Config = require(script.Parent.Config)
 local Status = require(script.Parent.Status)
+local Encounter = require(script.Parent.Encounter)
 local Enemies = {}
 local GRAVITY, LOB_GRAVITY = 60, 45
 
@@ -109,6 +110,13 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 		e.vy = 0
 	end
 
+	if e.rush then
+		local flight = Encounter.advanceRush(e, player, sim, dt, fits)
+		if flight then
+			lob(e, shoot, e.x, e.y, e.z, flight, dt)
+		end
+		return nil
+	end
 	if e.wind > 0 then -- attack is winding up: stand still so the player can react
 		e.wind -= dt
 		if e.wind <= 0 then
@@ -119,13 +127,19 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 				end
 			elseif e.followup then
 				-- Aim at the original floor mark, even after the player dodges.
-				lob(e, shoot, mark.x, 1, mark.z, def.flight, dt)
+				lob(e, shoot, mark.x, mark.y, mark.z, def.flight, dt)
 				mark.left, e.followup = def.flight, nil
 			else
 				lob(e, shoot, player.x, player.y + 2.5, player.z, math.max(0.25, dist / 26), dt)
 				if e.elite then
 					e.wind, e.followup = def.secondWindup, true
-					e.marks[1] = { x = player.x, z = player.z, r = def.markRadius, left = e.wind + def.flight }
+					-- Lock the surface under a hovering wizard, even if they dodge later.
+					local ground = math.floor(player.y)
+					while ground > 1 and not sim:solid(player.x, ground - 1, player.z) do
+						ground -= 1
+					end
+					e.marks[1] =
+						{ x = player.x, y = ground, z = player.z, r = def.markRadius, left = e.wind + def.flight }
 				end
 			end
 		end
@@ -134,6 +148,12 @@ function Enemies.step(e, sim, player, others, dt: number, shoot)
 
 	local mx, mz = ux, uz
 	if def.melee then
+		if e.charger and e.grounded and e.cool <= 0 and Encounter.startRush(e, others, sim, ux, uz, dist) then
+			return nil
+		end
+		if e.flank and dist > Config.TOWER.RUSH.reach * 0.5 and e.stuck == 0 then
+			mx, mz = (ux - uz * e.flank) / math.sqrt(2), (uz + ux * e.flank) / math.sqrt(2)
+		end
 		if dist < def.reach then
 			mx, mz = 0, 0
 			if e.cool <= 0 and math.abs(player.y - e.y) < e.h then

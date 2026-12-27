@@ -248,7 +248,10 @@ If the first and third marks both fail after one round of tuning, stop or change
 | If a save can't be loaded, you are sent out with a message instead of starting from nothing | An evening of play that isn't saved is worse than joining again |
 | Leaving before you pick a spell gives you the first of the three | Same as when the group moves on without you |
 | After a server crash you can join again within 3 minutes, and lose at most the last minute | A save opens on one server at a time, so items can't be copied |
-| Floors 6 and up reuse the waves of floors 1 to 5 | Stand-in until there are more themes |
+| Floors 6 to 9 add one, one, two and two charging Grunts respectively. Only one lane lights up at a time for at least 1.1 seconds. Sidestep it or use cover. | Learn the warning before combining it with a Spitter's marked volley |
+| From floor 10 every boss charges along that same lane and drops acid at the landing point at half health or below | Bait the Brute through oil, then clear the landing area |
+| From 11 rotate one tank between acid, oil and water. From 21 alternate Grunts approach from the sides. From 51 charging Grunts leave acid on alternate floors. | Recombine terrain and threats without raising health or adding more marked lanes |
+| Each extra player adds 1/2/2/3/4 Grunts by stage on the first climb, then 4/6/6/9/10. The second climb onward also adds 2/3/4/8/6 regardless of party size. | First pass from slow Spark casts in the simulator. Check crowds and times again with real builds and devices |
 
 ## Sources
 

@@ -4,6 +4,7 @@
 local Sim = require(script.Parent.Sim)
 local Config = require(script.Parent.Config)
 local Enemies = require(script.Parent.Enemies)
+local Encounter = require(script.Parent.Encounter)
 local Rooms = {}
 
 local W, S, G = Sim.WOOD, Sim.STONE, Sim.GLASS
@@ -113,7 +114,9 @@ function Rooms.freeSpot(sim, r: number, h: number, minZ: number)
 	return Config.ROOM_X / 2, 1, Config.ROOM_Z - 5
 end
 
-function Rooms.build(kind: string, depth: number)
+function Rooms.build(kind: string, depth: number, players: number?)
+	local climb = (depth - 1) // Config.ROOMS_PER_RUN
+	local stage = (depth - 1) % Config.ROOMS_PER_RUN + 1
 	local def = Rooms.Types[kind]
 	local sim = Sim.new(Config.ROOM_X, Config.ROOM_Y, Config.ROOM_Z)
 	local spots = {}
@@ -128,6 +131,9 @@ function Rooms.build(kind: string, depth: number)
 	end
 	for k, spot in spots do
 		local name = def.pieces[(k - 1) % #def.pieces + 1]
+		if depth >= 11 and k == 1 then
+			name = ({ "acidTank", "oilBarrels", "waterTanks" })[(climb + stage) % 3 + 1]
+		end
 		Piece[name](sim, spot[1], spot[2])
 		-- hang tanks only over low pieces so they never overlap
 		if k > #spots - def.hangs and name ~= "pillar" and name ~= "tower" then
@@ -135,15 +141,20 @@ function Rooms.build(kind: string, depth: number)
 		end
 	end
 	local enemies = {}
-	local wave = Config.WAVES[(depth - 1) % #Config.WAVES + 1]
+	local wave = Config.WAVES[stage]
 	for slot, count in wave do
 		-- Keep the Spitter kind for combat, acid spills and client models.
 		local elite = slot == "EliteSpitter"
 		local enemyKind = if elite then "Spitter" else slot
 		local e = Config.ENEMIES[enemyKind]
-		for _ = 1, count do
+		local extra = if slot == "Grunt" then Encounter.extra(stage, climb, players) else 0
+		for i = 1, count + extra do
 			local x, y, z = Rooms.freeSpot(sim, e.r, e.h, 20)
-			table.insert(enemies, Enemies.new(enemyKind, x, y, z, elite))
+			local foe = Enemies.new(enemyKind, x, y, z, elite)
+			if slot == "Grunt" or slot == "Brute" then
+				Encounter.assign(foe, slot, i, climb, stage)
+			end
+			table.insert(enemies, foe)
 		end
 	end
 	return { sim = sim, enemies = enemies, kind = kind, name = def.name }

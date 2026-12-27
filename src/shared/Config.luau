@@ -75,6 +75,20 @@ return {
 	},
 
 	TOWER = {
+		-- A pack adds ordinary Grunts. Only one enemy at a time may paint a charge lane.
+		FIRST_EXTRA = { 1, 2, 2, 3, 4 },
+		EXTRA_GRUNTS = { 4, 6, 6, 9, 10 }, -- per extra player
+		UPPER_GRUNTS = { 2, 3, 4, 8, 6 }, -- in addition to the first climb
+		CHARGERS = { 1, 1, 2, 2, 0 }, -- the boss charges alone
+		RUSH = {
+			reach = 16,
+			speed = 32,
+			warning = 1.1,
+			recovery = 2.5,
+			bossReach = 21,
+			phase = 0.5,
+			flight = 0.75,
+		},
 		ELITE_FLOORS = { [2] = true, [4] = true },
 		-- Active seconds for +2 and +1 materials, by floor within each climb.
 		BONUS_SECONDS = { { 45, 65 }, { 45, 60 }, { 45, 60 }, { 60, 90 }, { 90, 150 } },

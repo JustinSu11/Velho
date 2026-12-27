@@ -28,7 +28,7 @@ end
 
 -- Put one real room enemy in the clear and start its first attack.
 local dt = 1 / 60
-local function firstShot(depth)
+local function firstShot(depth, shelf)
 	local world = World.new("Works", depth)
 	world.sim = Sim.new(Config.ROOM_X, Config.ROOM_Y, Config.ROOM_Z)
 	local e
@@ -41,6 +41,13 @@ local function firstShot(depth)
 	world.enemies = { e }
 	e.x, e.z, e.cool = 25, 21, 0
 	local player = world:addPlayer(1)
+	if shelf == "platform" then
+		world.sim:fill(21, 8, 2, 29, 8, 8, Sim.WOOD)
+		player.y = 10 -- air under the platform and between it and the wizard
+	elseif shelf then
+		world.sim:fill(18, 1, 1, 32, 6, 9, Sim.STONE)
+		player.y = 10 -- hovering three studs over a ledge
+	end
 	for _ = 1, 60 do
 		world:step(dt)
 		if world.lastShot > 0 then
@@ -78,6 +85,25 @@ for _ = 1, 90 do
 	canceled:step(dt)
 end
 assert(canceled.lastShot == 1 and #attacker.marks == 0, "no transfer to another player")
+
+for _, case in { { shelf = "hill", height = 7 }, { shelf = "platform", height = 9 } } do
+	local hill, spitter, jumper = firstShot(2, case.shelf)
+	local ledge = spitter.marks[1]
+	jumper.x += 10
+	local onTarget = false
+	for _ = 1, 120 do
+		for _, event in hill:step(dt) do
+			if event.type == "hit" and event.card == "Acid" and hill.lastShot == 2 then
+				onTarget = math.abs(event.y - case.height) < 1
+					and (event.x - ledge.x) ^ 2 + (event.z - ledge.z) ^ 2 < ledge.r ^ 2
+			end
+		end
+	end
+	assert(
+		onTarget and ledge.y == case.height,
+		"the second volley hits the marked " .. case.shelf .. " below the hovering target"
+	)
+end
 
 local normal = firstShot(3)
 for _ = 1, 120 do
