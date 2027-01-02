@@ -34,7 +34,7 @@ def put(name, x, y, z=None, yaw=0, scale=1., sink=0., solid=None):
     z = float(L.height(x, y)) if z is None else z
     PUT.append(dict(piece=name, at=(x, y, z - sink * scale), yaw=yaw, scale=scale, tint=float(r(.5, .66)) if re.match("tree_c|giant", name) else float(r(.64, .84)) if re.match("tree|pine", name) else float(r(.8, 1)) if re.match("grass|bush|warden|cliff", name) else 1, solid=KIT[name][1] if solid is None else solid))
 r = lambda a, b: S.rng.uniform(a, b)
-ASH, ROT = rgb("5D5560"), rgb("C23A6A")                  # dead ground, and the glow of the blight. Green light is only ever acid
+ASH, ROT = rgb("5D5560"), rgb("5E9A26")                  # dead ground, and the acid that runs in the sick roots. Green light is only ever acid
 def blight(x, y):
     """How far the blight has come: 1 at the tree, 0 where the forest still lives."""
     return np.clip(1.25 - np.hypot(x - 84, y - 28) / 74 + .16 * np.sin(x * .17 + 2 * np.sin(y * .11)) + .1 * np.sin(y * .31), 0, 1)
@@ -124,7 +124,7 @@ def roof(P, w, d, z, h, color=DYE * .3 + DARKWOOD * .62, broken=0., over=1.8, ro
             for m in range(n):
                 if r(0, 1) < broken or (hole and i in (0, 3) and .25 < t < .62 and abs(m - n / 2 + 1) < 1.8): continue
                 p = c + [(m + .5 - n / 2) * wide / n, 0, .25 + r(-.06, .1)]
-                box(P, "planks", color * r(.78, 1.15), R @ p, (wide / n - .07, ln / rows * 1.32, .34), R @ turn(r(-2, 2), tilt - 5), b=.1, j=.06, low=.95)
+                box(P, "planks", color * r(.78, 1.15), R @ p, (wide / n * r(.78, 1.04), ln / rows * r(1.25, 1.6), .17), R @ turn(r(-4, 4), tilt - 4 + r(-2, 2)), b=.05, j=.06, low=.85)
         foot_ = R @ np.array([-a / 2 - over, -b / 2 - over, z - .7]); beam(P, DARKWOOD, foot_ + (top - foot_) * .16, top, .6)
         for k in (-.5, 0, .5): beam(P, WOOD * .9, R @ np.array([k * a, -b / 2 - over * .6, z - .75]), top + R @ np.array([k * .8, 0, -.7]), .35)
         for k in (.3, .62): beam(P, WOOD * .8, R @ np.array([-a / 2 * (1 - k) - .5, (-b / 2 - over) * (1 - k), z - .5 + (h + .4) * k]), R @ np.array([a / 2 * (1 - k) + .5, (-b / 2 - over) * (1 - k), z - .5 + (h + .4) * k]), .3)
@@ -238,7 +238,8 @@ def _(P):
                 for _ in range(4): p = np.array([x * w / 2 + r(-.4, .4), y * d / 2 + r(-.4, .4), z]); beam(Q, ENDS * r(.8, 1), p, p + [r(-.3, .3), r(-.3, .3), way * r(1, 3.4)], r(.25, .5))
     Q = Piece(); lattice(Q, (10, 9), (9.2, 8.4), 0, 21, 2, skip=.32); snapped(Q, 9.2, 8.4, 21, 1); snapped(Q, 10, 9, 0, -1); P.join(Q, (turn(3, 0, -4) @ M @ turn(8), np.array([-19, .5, 4.3])))
     Q = Piece(); lattice(Q, (9, 8.2), (8.2, 7.6), 0, 14, 2, skip=.5); snapped(Q, 9, 8.2, 0, -1); snapped(Q, 8.2, 7.6, 14, 1); P.join(Q, (turn(-13, 0, 11) @ M @ turn(-9), np.array([4.6, 1.4, 4.6])))
-    planks(P, 7.6, 20, (-8.5, .4, 9.5), turn(93) @ turn(0, 4), broken=.12)                     # boards still nailed on: walk along the top
+    Q = Piece(); lattice(Q, (8.4, 7.6), (7.2, 6.6), 0, 19, 2, skip=.42); snapped(Q, 7.2, 6.6, 19, 1); P.join(Q, (turn(14, 0, 31), np.array([9, 1, -.6])))      # one frame still stands, snapped and leaning
+    planks(P, 7.6, 20, (-8.5, .4, 9.5), turn(93) @ turn(0, 4), broken=.3)                     # boards still nailed on: walk along the top
     for k in range(7): p = np.array([-19 + r(-2, 1), r(-4, 4), r(0, 7)]); beam(P, WOOD * r(.8, 1), p, p + [r(-5, -2), r(-2, 2), r(-1, 2.5)], r(.5, 1.1))
     for k in range(11):                                      # beams that burst out of it and lean on what is left
         x = r(-20, 14); q = S.rng.choice([-1, 1]); beam(P, WOOD * r(.75, 1.05), (x, q * r(7, 10), -.3), (x + r(-4, 4), q * r(2, 4.6), r(5, 11.5)), r(.4, .85))
@@ -285,8 +286,8 @@ def standing(name, h, cut):
             Q = Piece()
             # chevrons: a ring half worn away looked like a smile
             for j in range(3):
-                for q in (-1, 1): box(Q, "cut", MASON, (-.5 + q * .5, s * (face_(h * .66 - j * .85) + .6), h * .66 - j * .85), (1.25, 1.7, .25), turn(0, 0, q * 36), b=.04, j=.02, low=1)
-            for x_, z_, h_ in ((-1.15, -2.2, 1.0), (-.5, -2.5, 1.7), (.15, -2.2, 1.0)): box(Q, "cut", MASON, (x_, s * (face_(h * .6 + z_) + .6), h * .6 + z_), (.24, 1.7, h_), b=.04, j=.02, low=1)
+                for q in (-1, 1): box(Q, "cut", MASON, (-.5 + q * .5, s * (face_(h * .66 - j * .85) + .42), h * .66 - j * .85), (1.3, 1.7, .34), turn(0, 0, q * 36), b=.04, j=.02, low=1)
+            for x_, z_, h_ in ((-1.15, -2.2, 1.0), (-.5, -2.5, 1.7), (.15, -2.2, 1.0)): box(Q, "cut", MASON, (x_, s * (face_(h * .6 + z_) + .42), h * .6 + z_), (.32, 1.7, h_), b=.04, j=.02, low=1)
             P.join(Q, (lean.T, np.zeros(3)))
         hew(P, name, .075, 1.2, .16, tris=7000, pages=2, foot=2.2, moss=.6, unit_=.6)
 standing("stone_a", 8, .5); standing("stone_b", 7, -.6); standing("stone_c", 9, .7)
@@ -566,6 +567,8 @@ def warden(name, lit, whole=True, arms=(-1, 1), look=0):
         loft(P, "stone", MASON, [robe(*p) for p in prof], top=None)
         tube(P, "stone", MASON * .8, [(math.cos(a) * 5.75, math.sin(a) * 4.7, 19 + .3 * math.sin(a)) for a in np.linspace(0, 6.4, 22)], .55, 7, .02)             # a rope belt
         loft(P, "stone", MASON * 1.05, [oval(z, rx, ry, 30, .03, y, k) for z, rx, ry, y, k in ((23.6, 8.7, 5.3, .5, -.6), (24.2, 9, 5.5, .5, -.6), (27, 8.9, 5.3, .4, -.4), (29.3, 7.4, 4.7, .3, 0), (31, 4.8, 4, .1, 0), (32.6, 3.5, 3.4, 0, 0))], top=None)            # the cape over its shoulders
+        if whole:                                            # the cowl lies in two thick rolls round the neck, so that the head belongs to the body
+            for rr, zz_, th in ((5., 30.4, 1.35), (4.1, 32, 1.2)): tube(P, "stone", MASON * .98, [(math.cos(a) * rr, math.sin(a) * rr * .86 - .7, zz_ + .7 * math.sin(a)) for a in np.linspace(0, 6.4, 24)], th, 9, .05)
         for s in (-1, 1): rock(P, "stone", MASON * 1.03, (s * 7.3, .3, 27.2), (5.4, 6.4, 5), 18, .1)
         B = Piece()
         for s in arms:                                       # arms that carry the bowl, in wide sleeves
@@ -576,14 +579,15 @@ def warden(name, lit, whole=True, arms=(-1, 1), look=0):
         loft(B, "stone", MASON * .82, [np.array([(math.cos(a) * w, -7.6 + math.sin(a) * w * .85, z) for a in np.arange(16) * .3927]) for z, w in ((14.2, 1.4), (15, 2.8), (16.4, 3.8), (17, 3.9), (17, 3.3), (16.2, 3))])
         for z_, k_ in ((16.75, 1.), (15.5, .84)): tube(B, "stone", MASON * .76, [(math.cos(a) * 3.85 * k_, -7.6 + math.sin(a) * 3.85 * .85 * k_, z_) for a in np.linspace(0, 6.4, 26)], .3 if k_ == 1 else .2, 6, 0)      # two plain hoops
         if lit: flame(P, (0, -7.6, 16.5), 3.8, 2.5)
+        elif name == "warden_worn": flame(P, (0, -7.6, 16.6), 1.7, 2.2)      # embers that still burn: they light it from below
         else:
             for k in range(5): rock(P, "stone", rgb("4A4C48"), (r(-2, 2), -7.6 + r(-1.6, 1.6), 16.4), (1.8, 1.6, 1.2), 10)
-            leaves(P, GREEN, (1.4, -7.6, 16.9), (3, 2.6, 1.5), 24, .8, 1)
+            if name != "warden_worn": leaves(P, GREEN, (1.4, -7.6, 16.9), (3, 2.6, 1.5), 24, .8, 1)
         if not whole:                                        # its neck, broken off, and the forest on top
             for k in range(7): rock(P, "stone", MASON * r(.75, 1), (r(-2.4, 2.4), r(-2, 2), 32.2), (r(1.6, 3), r(1.6, 3), r(1.4, 3.4)), 11, top=MOSS)
             leaves(P, GREEN, (.6, 0, 33.6), (7, 6, 3), 60, 1.2, 1)
         for m, l in B.g.items(): P.g.setdefault(m, []).extend(l)
-        hew(P, name, .15, 2.4, .16, tris=19000, pages=2, unit_=.5, hang=0 if lit else 26, foot=5, moss=.74, seams=(3.3, 5.2), bright=1.04)
+        hew(P, name, .15, 2.4, .16, tris=19000, pages=4 if name == "warden_broken" else 3, unit_=.5, hang=0, foot=5, moss=.74, seams=(3.3, 5.2), bright=1.04)
         H = Piece(); hood(H, lit) if whole else None; whole and carved_head(H, lit); P.join(H, (turn(look, 24, look * .35), np.array([0, -1.1, 31]))); P.carved = True
         zz = [p[0] for p in prof]; wide = lambda z, a: np.array([math.cos(a) * (np.interp(z, zz, [p[1] for p in prof]) * 1.05), math.sin(a) * (np.interp(z, zz, [p[2] for p in prof]) * 1.06), z])
         if not lit:                                          # moss and leaves on shoulders, bowl and hem
@@ -698,7 +702,7 @@ def sward(name, cols, n, wide, tall):
         """A thick patch of short grass: upright cut-outs, dark at the root."""
         for i in range(n):
             a, k, w = r(0, 6.283), wide * r(0, 1) ** .6, r(1.5, 2.5); x = np.array([math.cos(a), math.sin(a), 0]) * w; b = r(0, 6.283); at = np.array([math.cos(b) * k, math.sin(b) * k, -.2]); c = cols[1] * r(.8, 1.15) + cols[2] * r(0, .3)
-            S.card(P, f"blades{i % 4}", at - x * .7, x * 1.4, np.array([r(-.5, .5), r(-.5, .5), tall * r(.8, 1.7) * (1.3 - .55 * k / wide)]), (c * .5, c * 1.2), (0, 0, 1.))
+            S.card(P, f"blades{i % 4}", at - x * .7, x * 1.4, np.array([r(-.5, .5), r(-.5, .5), tall * r(.8, 1.7) * (1.3 - .55 * k / wide)]), (c * .5, c * 1.0), (0, 0, 1.))
 sward("sward_a", G2, 15, 2.4, 2.3); sward("sward_b", G2, 11, 1.8, 1.7); sward("sward_c", G2, 5, .8, 1.1)
 sward("sward_dead", [rgb("3A3038"), rgb("5E4A54"), rgb("8A7068")], 11, 2, 1.8)
 def drift(name, cols, n, wide):
@@ -717,7 +721,7 @@ def cushion(name, wide, n):
         """Moss that swells out of the ground: low uneven cushions whose rim lies under the soil, so that no edge shows."""
         for j in range(n):
             o = np.array([r(-1, 1), r(-1, 1)]) * wide * .7 * (j > 0); w = wide * r(.55, 1) * (1 if j == 0 else .6); A = np.linspace(0, 6.2832, 19); K = np.array([0, .35, .62, .84, 1.]); f = 1 + .2 * np.sin(A * 3 + j * 2 + wide) + .12 * np.sin(A * 5 + j) + .08 * np.sin(A * 7 + 2 * j)
-            x, y = o[0] + np.cos(A) * K[:, None] * f * w, o[1] + np.sin(A) * K[:, None] * f * w * .75; h = .34 * np.clip(np.cos(K * 1.5708), 0, 1)[:, None] ** .7; z = h * (.75 + .5 * BK.noise(np.stack([x, y, x * 0], -1).reshape(-1, 3), .9, j).reshape(x.shape)) - .1 * K[:, None] ** 3; V = np.stack([x, y, z], -1)
+            x, y = o[0] + np.cos(A) * K[:, None] * f * w, o[1] + np.sin(A) * K[:, None] * f * w * .75; h = .2 * np.clip(np.cos(K * 1.5708), 0, 1)[:, None] ** .7; z = h * (.75 + .5 * BK.noise(np.stack([x, y, x * 0], -1).reshape(-1, 3), .9, j).reshape(x.shape)) - .1 * K[:, None] ** 3; V = np.stack([x, y, z], -1)
             c = MOSS * r(.72, .95) * (.5 + .6 * np.cos(K * 1.5)[:, None, None]) * (1 + .25 * BK.noise(np.stack([x, y, x * 0], -1).reshape(-1, 3), .5, 7).reshape(x.shape)[..., None]); N_ = unit3(np.stack([np.cos(A) * K[:, None] * .6, np.sin(A) * K[:, None] * .6, np.ones(x.shape)], -1))
             q = lambda M: np.concatenate([np.stack([M[:-1, :-1], M[1:, :-1], M[1:, 1:]], 2).reshape(-1, 3, 3), np.stack([M[:-1, :-1], M[1:, 1:], M[:-1, 1:]], 2).reshape(-1, 3, 3)[18:]]); P.add("moss", q(V), np.clip(q(c), 0, 1), q(N_))
 unit3 = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
@@ -1066,7 +1070,7 @@ ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Slate", "wood": "Wood", "b
           "damp": "Slate", "earth": "Ground", "grass": "Concrete", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "SmoothPlastic", "glass": "Glass", "oil": "SmoothPlastic"}
 ROBLOX |= {"card": "Concrete", "blade": "Concrete", "beam": "Wood", "moss": "Grass"}
 # our own painted textures: which one, and how many studs one tile covers
-SKIN = {"stone": ("stone", 12), "pave": ("flag", 21), "damp": ("stone", 14), "rock": ("rock", 24), "wood": ("wood", 7), "beam": ("beam", 7), "bark": ("bark", 9), "root": ("earth", 8), "earth": ("earth", 13), "grass": ("grass", 9), "leaf": ("leaf", 7), "moss": ("grass", 8), "water": ("ripple", 10), "oil": ("ripple", 16)}
+SKIN = {"stone": ("stone", 12), "pave": ("flag", 21), "damp": ("stone", 14), "rock": ("rock", 24), "wood": ("wood", 7), "beam": ("beam", 7), "bark": ("bark", 9), "root": ("earth", 8), "earth": ("earth", 13), "grass": ("grass", 9), "leaf": ("leaf", 7), "moss": ("grass", 3.5), "water": ("ripple", 10), "oil": ("ripple", 16)}
 def grain(P):
     """Textures lie on a part from its three sides, so timber is split by the way its grain runs."""
     level = []
