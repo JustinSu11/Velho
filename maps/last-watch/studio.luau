@@ -266,9 +266,9 @@ local DIM: { [string]: Color3 } = {
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
 local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
--- the one key light: cool, steep and from the west, so that every giant, stone and trunk has a lit and a shaded side
-Lighting.ClockTime = 14
-Lighting.GeographicLatitude = 25
+-- the one key light: a low warm sun through the trees. It lays the golden path.
+Lighting.ClockTime = 10.6
+Lighting.GeographicLatitude = -28
 local SUN = Lighting:GetSunDirection()
 -- Tree crowns cast shadows, or the sun leaks through and leaves white slivers on the edges behind them.
 -- Only these let it through, where their shadow would fall on the middle.
@@ -454,21 +454,21 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 2.5
-L.Ambient = Color3.fromRGB(112, 128, 154)
-L.OutdoorAmbient = Color3.fromRGB(116, 136, 166)
-L.ColorShift_Top = Color3.fromRGB(120, 155, 205) -- dusk: what warmth there is comes from the lamps
+L.Brightness = 3.6
+L.Ambient = Color3.fromRGB(112, 130, 156)
+L.OutdoorAmbient = Color3.fromRGB(130, 152, 178)
+L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
-L.ShadowSoftness = 0.15
+L.ShadowSoftness = 0.2
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(98, 128, 146) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(122, 150, 162) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- Clear round the player, then thicker with every layer: stones, giants, trees, cliffs.
-L.FogStart = 75
-L.FogEnd = 440
+L.FogStart = 95
+L.FogEnd = 480
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
@@ -476,7 +476,7 @@ for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
 end
 fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.5 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.1, TintColor = Color3.fromRGB(248, 252, 255) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.13, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
@@ -544,15 +544,13 @@ for _, l in scene.lights do
 	if l.kind == "pale" then
 		strong *= 0.4
 	elseif at.Z < -105 and at.Y < 20 then -- behind the arch, the brightest spot of the way on
-		strong *= 1.5
+		strong *= 2.4
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
-	elseif l.range == 14 then -- the lanterns along the way
-		strong *= 1.5
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
-		Range = if l.kind == "sick" then l.range * 0.8 else l.range,
+		Range = if l.kind == "sick" then l.range * 0.65 else l.range, -- further out it paints the standing stones green
 		Brightness = strong,
 		Shadows = false,
 	}, anchor(at))
@@ -579,9 +577,9 @@ for _, info in scene.parts do
 		lamp.Name = "Pool"
 		fx("SpotLight", {
 			Color = WARM,
-			Range = 20,
+			Range = 16,
 			Angle = 110,
-			Brightness = 7,
+			Brightness = 5,
 			Face = Enum.NormalId.Bottom,
 			Shadows = false,
 		}, lamp)
@@ -625,6 +623,32 @@ do
 		{ Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM and e[1].X < 0 then 8 else 3 }
 	)
 end
+-- the acid tree: a cool edge on the side of the camp, green from the pool on its foot
+aim(
+	Vector3.new(104, 44, 14),
+	Vector3.new(85, 26, -28),
+	"Edge",
+	{ Color = PALE, Range = 60, Angle = 70, Brightness = 5 }
+)
+aim(
+	Vector3.new(66, 4, -22),
+	Vector3.new(84, 14, -28),
+	"Bounce",
+	{ Color = SICK, Range = 30, Angle = 100, Brightness = 2.5 }
+)
+-- the fallen roof and the barrels beside the oil
+aim(
+	Vector3.new(-56, 26, -22),
+	Vector3.new(-72, 8, -42),
+	"Wreck",
+	{ Color = WARM, Range = 46, Angle = 80, Brightness = 2.5 }
+)
+aim(
+	Vector3.new(-40, 12, -4),
+	Vector3.new(-48, 1, -12),
+	"Oil",
+	{ Color = WARM, Range = 24, Angle = 100, Brightness = 2 }
+)
 -- the giant you see when you look back from the gate
 aim(
 	Vector3.new(-52, 60, 72),
@@ -719,25 +743,6 @@ motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
 motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 14, 2.5, 0.25)
 motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.15)
 
--- the acid boils: bubbles that swell and burst on the pool
-fx("ParticleEmitter", {
-	Texture = "rbxasset://textures/particles/sparkles_main.dds",
-	Color = ColorSequence.new(Color3.fromRGB(190, 255, 110)),
-	LightEmission = 0.6,
-	LightInfluence = 0,
-	Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.85, 0.9),
-		NumberSequenceKeypoint.new(1, 0),
-	}),
-	Transparency = NumberSequence.new(0.35),
-	Lifetime = NumberRange.new(0.8, 1.6),
-	Rate = 14,
-	Speed = NumberRange.new(0.1, 0.4),
-	Shape = Enum.ParticleEmitterShape.Cylinder,
-	ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
-}, anchor(Vector3.new(58, 1.2, -22), Vector3.new(0.4, 16, 16)))
-
 -- mist that lies on the ground, thickest round the acid
 for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110, 4 }, { 88, 20, 30, 120, 4 } } do
 	fx("ParticleEmitter", {
@@ -778,7 +783,7 @@ for _, sh in { { 66, 58, 22, 0.74, 80 }, { -37, -8, 11, 0.7, 40 } } do
 	if sh[5] > 0 then -- the faint pool of light where it lands
 		local at = Vector3.new(sh[1], 24, sh[2])
 		aim(at, at - Vector3.yAxis + Vector3.zAxis * 0.01, "Landing", {
-			Color = Color3.fromRGB(200, 220, 240),
+			Color = Color3.fromRGB(255, 244, 206),
 			Range = 40,
 			Angle = sh[5],
 			Brightness = 1,
@@ -813,7 +818,7 @@ end
 local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
 for _, g in
 	{
-		{ Vector3.new(0, 0, -150), 170, 190, 0.52, GOLD }, -- the last tower and its two giants
+		{ Vector3.new(0, 0, -150), 170, 190, 0.46, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
