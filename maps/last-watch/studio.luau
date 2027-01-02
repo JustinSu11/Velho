@@ -621,13 +621,11 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Brightness = 1.5, -- stronger, it burns blue-white spots under the arms
 	})
 end
--- the glow of the camp on that giant from below, so that it stands out from the trunks
-aim(
-	Vector3.new(96, 14, 54),
-	Vector3.new(121, 50, 60),
-	"Ember",
-	{ Color = WARM, Range = 60, Angle = 60, Brightness = 4 }
-)
+-- the small fire in the bowl of that giant lights its chest and face from above the rim. A lamp from below would
+-- light the underside of the bowl, where no fire is.
+local ember = anchor(Vector3.new(107, 42, 53))
+ember.Name = "Ember"
+fx("PointLight", { Color = WARM, Range = 30, Brightness = 3, Shadows = false }, ember)
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
 for _, e in
 	{
@@ -663,7 +661,14 @@ aim(
 	Vector3.new(-56, 26, -22),
 	Vector3.new(-72, 8, -42),
 	"Wreck",
-	{ Color = WARM, Range = 46, Angle = 80, Brightness = 6 }
+	{ Color = WARM, Range = 46, Angle = 80, Brightness = 4 }
+)
+-- the snapped frame beside it is old, nearly black timber: pale light from the side you see it from
+aim(
+	Vector3.new(-34, 18, -20),
+	Vector3.new(-46, 11, -48),
+	"Frame",
+	{ Color = PALE, Range = 48, Angle = 60, Brightness = 4 }
 )
 aim(
 	Vector3.new(-40, 12, -4),
@@ -693,7 +698,7 @@ aim(
 	{ Color = WARM, Range = 40, Angle = 80, Brightness = 4 }
 )
 -- behind the well, so that the puddle in its shadow looks wet and not like a stain
-fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.2, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
+fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.6, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
 -- the giant you see when you look back from the gate
 aim(
 	Vector3.new(-52, 60, 72),
@@ -710,7 +715,7 @@ for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
 	fx("PointLight", {
 		Color = Color3.fromRGB(150, 196, 232),
 		Range = 46,
-		Brightness = if at.X == 88 then 0.9 else 1.1,
+		Brightness = if at.X == 88 then 1.4 else 1.1,
 		Shadows = false,
 	}, anchor(at))
 end
@@ -895,6 +900,50 @@ do
 			NumberSequenceKeypoint.new(1, g[4] + 0.1),
 		}),
 	}, anchor(at))
+end
+
+-- Clouds behind the tower. The dome stands beyond the end of the fog, which hides everything painted on it, so these
+-- hang close: bands of torn noise, soft at all four edges. Middle, length, height, how clear.
+local puffs = buffer.create(256 * 64 * 4)
+for y = 0, 63 do
+	for x = 0, 255 do
+		local u, v = (x - 127.5) / 128, (y - 31.5) / 32
+		local n = math.noise(x / 46, y / 17, 3.3)
+			+ 0.5 * math.noise(x / 20, y / 8, 9.1)
+			+ 0.12 * math.noise(x / 9, y / 5, 5.7)
+		local soft = ((1 - u * u) * (1 - v * v)) ^ 1.5
+		buffer.writeu32(puffs, (y * 256 + x) * 4, 0xFFFFFF)
+		buffer.writeu8(puffs, (y * 256 + x) * 4 + 3, math.clamp(n * 1.1 + 0.45, 0, 1) * soft * 255)
+	end
+end
+local CLOUD = drawn(Vector2.new(256, 64), puffs)
+for _, c in
+	{
+		{ Vector3.new(5, 142, -165), 230, 52, 0.1 },
+		{ Vector3.new(-75, 178, -160), 200, 40, 0.3 },
+		{ Vector3.new(70, 196, -170), 220, 44, 0.3 },
+		{ Vector3.new(-5, 225, -165), 280, 44, 0.4 },
+	}
+do
+	local half = Vector3.xAxis * c[2] / 2
+	local left = anchor(c[1] - half)
+	left.Name = "Cloud"
+	fx("Beam", {
+		Attachment0 = fx("Attachment", {}, left),
+		Attachment1 = fx("Attachment", {}, anchor(c[1] + half)),
+		Width0 = c[3],
+		Width1 = c[3],
+		Segments = 20,
+		FaceCamera = true,
+		LightEmission = 0.5,
+		LightInfluence = 0,
+		TextureContent = CLOUD,
+		TextureMode = Enum.TextureMode.Stretch,
+		TextureLength = 1,
+		TextureSpeed = 0,
+		Color = ColorSequence.new(Color3.fromRGB(240, 238, 210)),
+		Transparency = NumberSequence.new(c[4]),
+	}, left)
 end
 
 local cam = workspace.CurrentCamera
