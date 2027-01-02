@@ -138,7 +138,7 @@ def write(out="out"):
         sheet.paste(Image.fromarray(np.uint8(C * 255)), (N * (i % 5), N * (i // 5))); sheet.paste(Image.fromarray(np.uint8(n * 255)), (N * (i % 5), N * (i // 5 + 2)))
     for name, c in (("card", cutouts(np.random.default_rng(5))), ("blade", blades(np.random.default_rng(6)))):
         with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32(c.shape[1::-1]).tobytes()); o.write(np.uint8(np.clip(c, 0, 1) * 255).tobytes())
-    for name, v in (("rough", 242), ("wet", 120)):
+    for name, v in (("rough", 242), ("damp", 178), ("worn", 212), ("wet", 120)):
         with open(f"{out}/{name}.rgba", "wb") as o: o.write(np.uint32([8, 8]).tobytes()); o.write(np.full((8, 8, 4), [v, v, v, 255], np.uint8).tobytes())
     return sheet
 if __name__ == "__main__": write().save("/tmp/tex.png")
