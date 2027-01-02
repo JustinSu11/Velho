@@ -48,6 +48,12 @@ local function toner(name: string): ((number) -> Color3)?
 	if string.find(name, "^drift") then -- fallen leaves get only the bluish shade, which turns them black and green
 		return between(0, 1, Color3.new(1.6, 1.15, 0.6), Color3.new(1.6, 1.15, 0.6))
 	end
+	if string.find(name, "^sward_dead") then -- dry grass is pale to begin with
+		return between(0, 1, Color3.new(0.58, 0.54, 0.34), Color3.new(0.58, 0.54, 0.34))
+	end
+	if string.find(name, "^sward") then -- facing up, grass takes the full sun, which bleaches it to cream
+		return between(0, 1, Color3.new(0.74, 0.76, 0.5), Color3.new(0.74, 0.76, 0.5))
+	end
 	return nil
 end
 
@@ -104,6 +110,9 @@ local function readMesh(name: string, height: number): EditableMesh
 			end
 			if not shades[s] then
 				local red, green, blue = string.byte(s, 1, 3)
+				if name == "shrooms_cloth" and math.min(red, green, blue) > 150 then -- white stems glow by the campfire
+					worn = Color3.new(0.62, 0.58, 0.5)
+				end
 				shades[s] = mesh:AddColor(
 					Color3.fromRGB(
 						math.min(red * lift * worn.R, 255),
@@ -308,6 +317,10 @@ for _, info in scene.parts do
 		made.Color = Color3.new(1, 1, 1)
 		made.Material = (Enum.Material :: any)[scene.materials[mat]]
 		made.MaterialVariant = if scene.skins[mat] then "LastWatch_" .. mat else ""
+		if info.mesh == "wagon_metal" then -- smooth iron mirrors the campfire, which turns the hub of a wheel white
+			made.Material = Enum.Material.Wood
+			made.MaterialVariant = "LastWatch_root"
+		end
 		made.Transparency = GLOW[mat] or 0
 		made.CastShadow = not (
 			mat == "acid"
@@ -576,10 +589,14 @@ for _, l in scene.lights do
 		at = Vector3.new(at.X * 0.92, at.Y - 18, at.Z * 0.92)
 	end
 	local strong: number = l.strong
+	local inside = at.Z < -105 and at.Y < 20
 	if l.kind == "pale" then
 		strong *= 0.4
-	elseif at.Z < -105 and at.Y < 20 then -- behind the arch, the brightest spot of the way on
-		strong *= 2.3
+	elseif inside then -- at the top of the passage, the brightest spot of the way on
+		at = Vector3.new(0, 15, -119)
+		strong = 4.5
+	elseif at.Z < -93 and at.Y < 20 then -- in front of the gate, or its stone turns yellow
+		strong = 0.45
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
 	end
@@ -588,8 +605,8 @@ for _, l in scene.lights do
 		range *= 0.55 -- further out it paints the standing stones green
 	elseif range == 50 then
 		range = 42 -- further out the campfire turns a trunk orange that stands alone in the view of the giant
-	elseif at.Z < -105 and at.Y < 20 then
-		range = 40
+	elseif inside then
+		range = 30
 	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" and at.Z > 80
@@ -602,6 +619,12 @@ for _, l in scene.lights do
 		Shadows = false,
 	}, anchor(at))
 end
+-- light that the sunlit paving throws back onto the dark side of the well. Further left it bleaches a standing stone
+fx(
+	"PointLight",
+	{ Color = Color3.fromRGB(255, 228, 184), Range = 18, Brightness = 0.7, Shadows = false },
+	anchor(Vector3.new(-18, 8, 3))
+)
 -- a lamp from below the chin's height lights each giant's face, not its body
 for _, info in scene.parts do
 	if string.find(info.mesh, "_baked_hood") and info.piece ~= "warden_head" then
@@ -669,8 +692,8 @@ aim(
 -- a cool edge on the big trunk left of that giant, which is black without mist in front of it
 for _, t in
 	{
-		{ Vector3.new(112, 34, 12), Vector3.new(97, 26, 30), 5, 90 },
-		{ Vector3.new(100, 23, 24), Vector3.new(114, 32, 20), 2, 130 },
+		{ Vector3.new(112, 34, 12), Vector3.new(97, 26, 30), 2.5, 90 },
+		{ Vector3.new(100, 23, 24), Vector3.new(114, 32, 20), 1, 130 },
 	}
 do
 	aim(t[1], t[2], "Trunk", { Color = Color3.fromRGB(170, 200, 245), Range = 40, Angle = t[4], Brightness = t[3] })
@@ -812,9 +835,18 @@ local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(0.8, 0.25),
 	NumberSequenceKeypoint.new(1, 1),
 })
+local round = buffer.create(32 * 32 * 4) -- a soft dot. The built-in sparkle turns into a big star near the camera
+for y = 0, 31 do
+	for x = 0, 31 do
+		local r = math.sqrt((x - 15.5) ^ 2 + (y - 15.5) ^ 2) / 16
+		buffer.writeu32(round, (y * 32 + x) * 4, 0xFFFFFF)
+		buffer.writeu8(round, (y * 32 + x) * 4 + 3, math.clamp(1 - r, 0, 1) ^ 1.5 * 255)
+	end
+end
+local DOT = drawn(Vector2.new(32, 32), round)
 local function motes(at: Vector3, size: Vector3, color: Color3, rate: number, rise: number, big: number)
 	fx("ParticleEmitter", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		TextureContent = DOT,
 		Color = ColorSequence.new(color),
 		LightEmission = 1,
 		LightInfluence = 0,
@@ -905,7 +937,7 @@ end
 
 -- Bright air behind what you should look at, so that its outline stands dark and clear against it, and a paler
 -- step between one row of trees and the next. Middle, width, height, how clear, color.
-local COOL, GOLD = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122)
+local COOL, GOLD, FAR = Color3.fromRGB(206, 226, 226), Color3.fromRGB(255, 200, 122), Color3.fromRGB(218, 234, 232)
 for _, g in
 	{
 		{ Vector3.new(0, 0, -150), 170, 190, 0.46, GOLD }, -- the last tower and its two giants
@@ -917,6 +949,8 @@ for _, g in
 		{ Vector3.new(-152, 0, 24), 130, 150, 0.42, COOL }, -- the giant without a head
 		{ Vector3.new(-156, 0, -84), 120, 150, 0.42, COOL }, -- the giant left of the tower
 		{ Vector3.new(-40, 0, 170), 260, 170, 0.42, COOL }, -- the way you came
+		{ Vector3.new(-125, 0, -95), 190, 170, 0.12, FAR }, -- the far half of the forest on the left, paler than the near
+		{ Vector3.new(150, 0, -110), 190, 170, 0.12, FAR }, -- and on the right
 	}
 do
 	local at: Vector3 = g[1]
@@ -958,9 +992,22 @@ for y = 0, 127 do
 		buffer.writeu8(puffs, (y * 256 + x) * 4 + 3, math.clamp((n + 0.3) * 1.6, 0, 1) * soft * 255)
 	end
 end
-local CLOUD = drawn(Vector2.new(256, 128), puffs)
+local gap = buffer.create(128 * 64 * 4) -- the sun behind a break in it
+for y = 0, 63 do
+	for x = 0, 127 do
+		local r = math.sqrt(((x - 63.5) / 64) ^ 2 + ((y - 31.5) / 32) ^ 2)
+		local n = 0.75 + 0.5 * math.noise(x / 14, y / 9, 2.2)
+		buffer.writeu32(gap, (y * 128 + x) * 4, 0xFFFFFF)
+		buffer.writeu8(gap, (y * 128 + x) * 4 + 3, math.clamp((1 - r) * 1.3 * n, 0, 1) * 255)
+	end
+end
+local CLOUD, GAP = drawn(Vector2.new(256, 128), puffs), drawn(Vector2.new(128, 64), gap)
+for _, c in
+	{ -- middle, length, height, picture, how bright, color
+		{ Vector3.new(-25, 190, -228), 340, 170, CLOUD, 1, Color3.fromRGB(240, 238, 210) },
+		{ Vector3.new(-5, 158, -226), 160, 80, GAP, 5, Color3.fromRGB(255, 246, 214) },
+	}
 do
-	local c = { Vector3.new(-25, 190, -228), 340, 170 } -- middle, length, height
 	local half = Vector3.xAxis * c[2] / 2
 	local left, right = anchor(c[1] - half), anchor(c[1] + half)
 	left.Name = "Cloud"
@@ -975,12 +1022,13 @@ do
 		Segments = 20,
 		FaceCamera = false,
 		LightEmission = 0.8,
+		Brightness = c[5],
 		LightInfluence = 0,
-		TextureContent = CLOUD,
+		TextureContent = c[4],
 		TextureMode = Enum.TextureMode.Stretch,
 		TextureLength = 1,
 		TextureSpeed = 0,
-		Color = ColorSequence.new(Color3.fromRGB(240, 238, 210)),
+		Color = ColorSequence.new(c[6]),
 		Transparency = NumberSequence.new(0),
 	}, left)
 end
