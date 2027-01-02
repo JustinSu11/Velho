@@ -126,6 +126,17 @@ def _raster(uv, F):
         s = np.s_[y0:y1 + 1, x0:x1 + 1]; who[s][ok] = i; bar[s][ok] = np.stack(np.broadcast_arrays(1 - b - c, b, c), -1)[ok]
     return who, bar
 
+_SHARP = {}
+def _sharp(look, x, n, size):
+    """The brush strokes of the tiled textures, laid on from three sides and blended: sharp at any distance. Tone round 1, and height."""
+    import paint
+    if look not in _SHARP:
+        C, h = (paint.rock if look == "cliff" else paint.stone)(np.random.default_rng(3)); t = C.mean(-1); _SHARP[look] = (np.float32(t / t.mean()), np.float32(nd.gaussian_filter(h, .7, mode="wrap")))
+    w = np.abs(n) ** 5; w = w / w.sum(1)[:, None]; k = paint.N / size; out = [0, 0]
+    for i, (a, b) in enumerate(((1, 2), (0, 2), (0, 1))):
+        q = np.stack([-x[:, b] * k, x[:, a] * k])
+        for j in (0, 1): out[j] = out[j] + w[:, i] * nd.map_coordinates(_SHARP[look][j], q, order=1, mode="grid-wrap")
+    return out
 def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     who, bar = _raster(uv, F); ys, xs = np.where(who >= 0); t = F[who[ys, xs]]; b = bar[ys, xs]; p = (V[t] * b[..., None]).sum(1); n = S.unit((N[t] * b[..., None]).sum(1)); u = o["u"]; v = o["v"]
     e1, e2, d1, d2 = V[t[:, 1]] - V[t[:, 0]], V[t[:, 2]] - V[t[:, 0]], uv[t[:, 1]] - uv[t[:, 0]], uv[t[:, 2]] - uv[t[:, 0]]; det = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]; det = np.where(np.abs(det) < 1e-12, 1e-12, det)[:, None]
@@ -137,7 +148,7 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
         y = x + luck * .37; warp = np.stack([noise(y, 2.2 * u, i) for i in range(3)], -1) * .22 * u; long = (1, 1, 1.7) if look == "cliff" else (1, 1, 1)
         big, gap, _ = chisel(x + warp, 4.6 * u, 1, long); mid, near, _ = chisel(x + warp * .6, 1.7 * u, 2, long); some = noise(y, 6 * u, 2)
         crack = (1 - step(.03 * u, .18 * u, gap)) * step(*((.0, .45) if look == "cliff" else (.42, .75)), some); hair = (1 - step(.0, .09 * u, near)) * step(.45, .8, noise(y, 4 * u, 3)); c = np.maximum(crack, .6 * hair)
-        h = .34 * big + .19 * mid + .055 * fbm(y, .6 * u, 2, n=3) - .05 * step(.55, .8, noise(y, .5 * u, 0)) - .24 * crack - .06 * hair
+        h = (.34 if look == "cliff" else .26) * big + .17 * mid + .055 * fbm(y, .6 * u, 2, n=3) - .05 * step(.55, .8, noise(y, .5 * u, 0)) - .24 * crack - .06 * hair
         if look == "cliff":                                  # beds: long level clefts, far apart and never the same distance
             zz = x[:, 2] / u + 1.1 * noise(y, 12 * u, 0) + .1 * x[:, 0] / u; bed = zz / 4.2 + .4 * np.sin(zz * .37) + .2 * np.sin(zz * 1.1); d = np.abs(bed - np.round(bed)) * 4.2; line = (1 - step(.08, .34, d)) * step(-.25, .3, noise(y, 8 * u, 1, (1, 1, .5))); h = h - .34 * line + .12 * np.sin(np.round(bed - .5) * 5.1); c = np.maximum(c, line)
         if o["seams"]:                                       # courses of cut blocks, each row shifted
@@ -150,13 +161,16 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     fuzz = fbm(pl, .32 * u, 3, (1, 1, 2.2), 2); gx, gy = (fbm(pl + T * e, .32 * u, 3, (1, 1, 2.2), 2) - fuzz) * .05 * u, (fbm(pl + B * e, .32 * u, 3, (1, 1, 2.2), 2) - fuzz) * .05 * u
     dx, dy = ((hx - h0) * (1 - .8 * grown) + gx * grown) / e, ((hy - h0) * (1 - .8 * grown) + gy * grown) / e; full = S.unit(fine - T * (dx * 1.1)[:, None] - B * (dy * 1.1)[:, None])
     nt = np.stack([(full * T).sum(1), (full * B).sum(1), np.maximum((full * n).sum(1), .15)], 1); nt = S.unit(nt)
+    wide_ = (np.linalg.norm(np.cross(e1, e2), axis=1).mean() / np.abs(det).mean()) ** .5 / SIZE       # studs in one pixel
+    tile = np.clip(512 * wide_ * 1.15, 6 * u, 60); grain_, g0 = _sharp(look, pl, n, tile); s_ = tile / 512 * 1.5; gx, gy = (_sharp(look, pl + T * s_, n, tile)[1] - g0), (_sharp(look, pl + B * s_, n, tile)[1] - g0); dull = (1 - .75 * grown)[:, None]
+    nt = S.unit(nt - np.stack([gx, gy, gx * 0], 1) * 2.6 * dull * nt[:, 2:]); nt[:, 2] = np.maximum(nt[:, 2], .4); nt = S.unit(nt)
     # light that a painter puts in: shut corners dark, worn edges pale, a soft change of tone from foot to top
     shut = np.ones(len(p)); q = p + fine * v * .5
     for d in (1.2 * v, 2.6 * v, 5.5 * v, 11 * v): shut *= np.clip(at(f, q + fine * d) / d * .72 + .34, 0, 1) ** .55
     edge = np.clip((at(wide, p)) / v * 1.5 - .1, 0, 1) * (.45 + .55 * step(-.4, .5, noise(pl, 1.3 * u, 0))); bulge = np.clip(at(wider, p) / v * .32, -1, 1)
     brush = fbm(pl + np.stack([noise(pl, 2 * u, 2)] * 3, -1) * .4 * u, 1.5 * u, 1, (1.5, 1.5, .6), 3); big = fbm(pl, 11 * u, 0, n=2); lift = step(0, 1, z / max(o["high"] - o["foot0"], 1e-6))
     m1, near, tone = chisel(p + np.stack([noise(p + luck * .37, 2.2 * u, i) for i in range(3)], -1) * .13 * u, 1.7 * u, 2, (1, 1, 1.7) if look == "cliff" else (1, 1, 1))
-    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .1 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - (.4 if look == "cliff" else .2) * crack; val += (.42 if look == "cliff" else .24) * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1); val *= 1 + .16 * fbm(pl, .16 * u, 2, n=2) - .2 * step(.3, .6, noise(pl, .3 * u, 1)) * step(-.1, .5, noise(pl, 3 * u, 2))
+    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .1 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - (.4 if look == "cliff" else .2) * crack; val += (.42 if look == "cliff" else .24) * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1); val *= 1 + .06 * fbm(pl, .16 * u, 2, n=2) - .2 * step(.3, .6, noise(pl, .3 * u, 1)) * step(-.1, .5, noise(pl, 3 * u, 2))
     run = step(.25, .8, noise(pl, 1.1 * u, 0, (1, 1, 9)) * .8 + .3 * noise(pl, 6 * u, 2)) * (np.abs(fine[:, 2]) < .6); val *= 1 - .42 * run; spot_ = step(.15, .75, fbm(pl, 2.8 * u, 3) + .35 * noise(pl, 8 * u, 1)); val *= 1 - .22 * spot_
     base = color
     if o["src"]: d, i = o["src"][0].query(p, 5, workers=-1); w_ = 1 / (d + .1 * u) ** 2; base = (o["src"][1][i] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
@@ -164,7 +178,7 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     li = step(.62, .8, fbm(pl, 1.6 * u, 2) * .55 + .45 * noise(pl, 7 * u, 3)) * (1 - grown); C += (li * .5)[:, None] * (np.array([.72, .74, .62]) * color.mean() * 1.55 - C)
     thin = step(.3, .9, lvl * 1.6 + fine[:, 2] * .7 + .25 * noise(pl, 2.2 * u, 0)) * .3; C += (thin * (1 - grown))[:, None] * (color.mean() * np.array([.78, 1.02, .66]) - C)
     g = top * (.62 + .34 * np.clip(fuzz + .4, 0, 1.4) + .22 * np.clip(fine[:, 2], 0, 1) + .16 * noise(pl, 2.6 * u, 1))[:, None] * (.45 + .55 * shut)[:, None]; g = g * (1 + np.clip(noise(pl, 4 * u, 0), 0, 1)[:, None] * np.array([.32, .12, -.1])); k = grown[:, None]; C = C * (1 - .35 * (k * (1 - k) * 4)) * (1 - k) + g * k
-    C = np.clip(C * o["bright"], 0, 1); pic, bump = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); bump[..., 2] = 1; pic[ys, xs] = C; bump[ys, xs] = nt
+    C = C * (1 + 1.15 * (grain_[:, None] - 1) * (.35 + .65 * dull)); C = np.clip(C * o["bright"], 0, 1); pic, bump = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); bump[..., 2] = 1; pic[ys, xs] = C; bump[ys, xs] = nt
     i = nd.distance_transform_edt(who < 0, return_distances=False, return_indices=True); return pic[i[0], i[1]], bump[i[0], i[1]] * .5 + .5
 # ---- end of the look
 

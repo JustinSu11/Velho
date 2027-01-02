@@ -265,7 +265,7 @@ local DIM: { [string]: Color3 } = {
 	glow = Color3.new(0.6, 0.64, 0.66),
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
-local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
+local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.05 }
 -- the one key light: a low warm sun through the trees. It lays the golden path.
 Lighting.ClockTime = 10.6
 Lighting.GeographicLatitude = -28
@@ -487,24 +487,28 @@ do
 	local down = dome:AddNormal(-Vector3.yAxis)
 	local rings: { { number } } = {}
 	local tones: { { number } } = {}
-	for i = 0, 11 do
-		local a = math.rad((i - 3) * 11.25)
+	for i = 0, 33 do
+		local a = math.rad((i - 9) * 3.75)
 		rings[i + 1] = {}
 		tones[i + 1] = {}
-		local tone = HAZE:Lerp(Color3.fromRGB(52, 78, 100), math.max(i - 3, 0) / 8)
-		for k = 0, 31 do
-			local b = k / 32 * 2 * math.pi
+		local tone = HAZE:Lerp(Color3.fromRGB(52, 78, 100), math.max(i - 9, 0) / 24)
+		for k = 0, 95 do
+			local b = k / 96 * 2 * math.pi
 			-- the sky is palest behind the last tower
-			local pale = math.max(-math.sin(b), 0) ^ 6 * math.max(1 - math.abs(i - 4.5) / 4, 0)
-			tones[i + 1][k + 1] = dome:AddColor(tone:Lerp(Color3.fromRGB(214, 226, 190), pale * 0.8), 1)
+			local pale = math.max(-math.sin(b), 0) ^ 6 * math.max(1 - math.abs(i - 13.5) / 12, 0)
+			-- torn clouds, brightest behind the tower
+			local x, y = math.cos(b) * 2.6, math.sin(b) * 2.6
+			local cloud = math.noise(x, y, i * 0.14) + 0.5 * math.noise(x * 2.3, y * 2.3, i * 0.3 + 7)
+			tone = tone:Lerp(Color3.fromRGB(176, 196, 200), math.clamp(cloud * 0.9, 0, 0.55))
+			tones[i + 1][k + 1] = dome:AddColor(tone:Lerp(Color3.fromRGB(226, 230, 196), pale * 0.85), 1)
 			rings[i + 1][k + 1] = dome:AddVertex(
 				Vector3.new(math.cos(b) * math.cos(a) * 760, math.sin(a) * 460 - 60, math.sin(b) * math.cos(a) * 760)
 			)
 		end
 	end
-	for i = 1, 11 do
-		for k = 1, 32 do
-			local m = k % 32 + 1
+	for i = 1, 33 do
+		for k = 1, 96 do
+			local m = k % 96 + 1
 			for _, t in { { i, k, i, m, i + 1, m }, { i, k, i + 1, m, i + 1, k } } do
 				local face = dome:AddTriangle(rings[t[1]][t[2]], rings[t[3]][t[4]], rings[t[5]][t[6]])
 				dome:SetFaceNormals(face, { down, down, down })

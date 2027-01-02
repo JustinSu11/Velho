@@ -68,7 +68,9 @@ def frame(a, b):
     return np.stack([s, np.cross(s, d), d], 1)     # columns: side, up, along
 
 def beam(P, color, a, b, w, d=None, mat="wood", **k):
-    a, b = np.asarray(a, float), np.asarray(b, float); color = np.asarray(color) * rng.uniform(.8, 1.1) * (np.array([.94, 1.02, 1.1]) if rng.random() < .3 else 1)
+    a, b = np.asarray(a, float), np.asarray(b, float); color = np.asarray(color, float) * rng.uniform(.8, 1.1)
+    if mat == "wood":                                        # three kinds of timber: old gray, wet dark, and brown
+        u = rng.random(); gray = color.mean() * np.array([1.0, .98, .92]); color = color * .3 + gray * .78 if u < .36 else color * [.6, .6, .64] if u < .6 else color * .94
     box(P, mat, color, (a + b) / 2, (w, d or w, np.linalg.norm(b - a)), frame(a, b), b=.1, j=.07, low=.85, **k)
 
 def tube(P, mat, color, path, radius, sides=8, rough=.1, cap=None, **k):
