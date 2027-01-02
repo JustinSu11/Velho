@@ -274,18 +274,17 @@ def hew(P, name, v, wide, deep, mat="stone", melt=.6, seed=1, **k):
 def standing(name, h, cut):
     @kit(name)
     def _(P):
-        """A tall split stone, leaning, its head broken off, the old ring's mark cut into both sides."""
+        """A tall split stone, leaning, its head broken off, the old watch's mark cut into both sides."""
         lean = turn(0, r(-3, 3), cut * 6).T
         for k, (x, tall, wide) in enumerate(((-.8, h, 3.6), (1.5, h * r(.76, .88), 2.7))):
             T = S.hull(np.array([(x + sx * wide / 2 * m, sy * 1.65 * m, z + (sx * cut * 1.7 + sy * .5) * (z == tall)) for sx in (-1, 1) for sy in (-1, 1) for z, m in ((-1.6, 1.18), (tall * .45, 1.02), (tall, .7))]) + S.rng.uniform(-.28, .28, (12, 3))) @ lean; P.add("stone", T, MASON * (1.04 - .07 * k))
         for k in range(6): a = k * 1.05 + r(-.3, .3); rock(P, "stone", MASON * r(.85, 1), (math.cos(a) * 3.1, math.sin(a) * 2.2, r(-.3, 0)), (r(1.2, 2.2), r(1, 1.8), r(.8, 1.3)), 11, .07, turn(r(0, 90), r(-20, 20)))
         for s in (-1, 1):
             Q = Piece()
-            for k in range(14):
-                if k in (3, 4): continue
-                a = k / 14 * 6.283; box(Q, "cut", MASON, (math.cos(a) * 1.05 - .5, s * 1.66, h * .6 + math.sin(a) * 1.05), (.28, 1.7, .6), turn(0, 0, -math.degrees(a)), b=.04, j=.02, low=1)
+            # chevrons: a ring half worn away looked like a smile
+            for j in range(3):
+                for q in (-1, 1): box(Q, "cut", MASON, (-.5 + q * .5, s * 1.72, h * .66 - j * .85), (1.25, 1.7, .27), turn(0, 0, q * 36), b=.04, j=.02, low=1)
             for x_, z_, h_ in ((-1.15, -2.2, 1.0), (-.5, -2.5, 1.7), (.15, -2.2, 1.0)): box(Q, "cut", MASON, (x_, s * 2.05, h * .6 + z_), (.26, 1.7, h_), b=.04, j=.02, low=1)
-            box(Q, "cut", MASON, (-.5, s * 1.66, h * .6), (.36, 1.7, .36), turn(0, 0, 45), b=.04, j=.02, low=1)
             P.join(Q, (lean.T, np.zeros(3)))
         hew(P, name, .075, 1.2, .16, tris=7000, foot=2.2, moss=.6, unit_=.6)
 standing("stone_a", 8, .5); standing("stone_b", 7, -.6); standing("stone_c", 9, .7)
