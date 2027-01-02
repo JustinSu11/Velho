@@ -50,7 +50,7 @@ def flag(g):
     C = tint(v, (1.02, 1, .96)); C = mix(C, C * [.72, .8, .68], np.clip(noise(g, 28) * 3.2 - 1.6, 0, 1) * .9); C = mix(C, tint(.74 + .3 * f, (.98, 1.03, .86)), np.clip((noise(g, 3) * .6 + noise(g, 18) * .7 - .78) * 9, 0, 1) * .6); return rough_(C), f * .5 - pit * .4 - crack * .7
 def bark(g):
     """Deep grooves that run up the trunk, plates between them, moss on some."""
-    e, cell = cells(g, 90, 7.5, 20); groove = np.clip(1 - e / 17, 0, 1); f = strokes(g, .45 + .35 * (cell - .5) + .4 * (noise(g, 5, (1, 7)) - .5), 5200, 46, 6, 90, 7, .1); v = (.5 + .72 * f) * (1 - .72 * groove ** 1.3) + .22 * np.clip(shift(groove, 5, 0) - groove, 0, 1)
+    e, cell = cells(g, 90, 7.5, 20); groove = np.clip(1 - e / 12, 0, 1); f = strokes(g, .45 + .35 * (cell - .5) + .4 * (noise(g, 5, (1, 7)) - .5), 5200, 46, 6, 90, 7, .1); v = (.5 + .72 * f) * (1 - .5 * groove ** 1.3) + .22 * np.clip(shift(groove, 5, 0) - groove, 0, 1)
     C = tint(v, (1.02, 1, .98)); return mix(C, tint(.45 + .6 * f, (.85, 1.02, .8)), np.clip(noise(g, 24) * 3.4 - 2.3, 0, 1) * .75), f * .5 - groove
 def wood(g):
     """Old timber: long grain, knots, splits, gray weathered patches. The grain runs up the picture."""
@@ -61,7 +61,7 @@ def wood(g):
     v = (.52 + .66 * f) * (1 - .55 * np.clip(knots, 0, 1)) * (1 - .7 * split); C = tint(v, (1.02, 1, .97)); gray = np.clip(noise(g, 34, (1, 2.4)) * 3 - 1.5, 0, 1); return mix(C, tint(v * 1.02, (.95, .99, 1.05)), gray * .7), f * .6 - split - knots * .3
 def earth(g):
     """Trodden soil: clods, small stones, leaf bits."""
-    f = strokes(g, .42 + .5 * (noise(g, 20) - .5) + .3 * (noise(g, 5) - .5), 9000, 17, 9, 0, 90, .08); e, id_ = cells(g, 420, 1, 6); s = np.clip(e / 6, 0, 1) * (id_ > .86) * (noise(g, 30) > .36); v = .4 + .8 * f; C = tint(v, (1.02, 1, .96)); C = mix(C, C * .5, np.clip(shift(s, 2, 4) - s, 0, 1)); C = mix(C, tint(.36 + .4 * id_ + .22 * f, (.97, 1, 1.03)), s * 1.4)
+    f = .55 * strokes(g, .42 + .5 * (noise(g, 20) - .5) + .3 * (noise(g, 5) - .5), 16000, 8, 4, 0, 90, .07) + .45 * (.42 + .4 * (noise(g, 1.3) - .5) + .3 * (noise(g, 3.5) - .5) + .3 * (noise(g, 14) - .5)); e, id_ = cells(g, 420, 1, 6); s = np.clip(e / 6, 0, 1) * (id_ > .86) * (noise(g, 30) > .36); v = .4 + .8 * f; C = tint(v, (1.02, 1, .96)); C = mix(C, C * .5, np.clip(shift(s, 2, 4) - s, 0, 1)); C = mix(C, tint(.36 + .4 * id_ + .22 * f, (.97, 1, 1.03)), s * 1.4)
     im = Image.fromarray(np.uint8(np.clip(C, 0, 1) * 255)); d = ImageDraw.Draw(im)
     for _ in range(90):
         x, y = g.uniform(14, N - 14, 2); a = g.random() * 6.28; L = g.uniform(5, 11); c, n = math.cos(a), math.sin(a); t = [(1, .82, .55), (.8, .62, .5), (.72, .8, .5)][g.integers(3)]; d.polygon([(x + c * u * L - n * w * L, y + n * u * L + c * w * L) for u, w in ((-1, 0), (0, -.42), (1, 0), (0, .42))], fill=tuple(int(q * 235) for q in t)); d.line([(x - c * L, y - n * L), (x + c * L, y + n * L)], fill=tuple(int(q * 150) for q in t))
