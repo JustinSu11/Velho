@@ -464,7 +464,7 @@ L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
-L.ShadowSoftness = 0.2
+L.ShadowSoftness = 0.6
 L.GlobalShadows = true
 local HAZE = Color3.fromRGB(132, 158, 168) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
