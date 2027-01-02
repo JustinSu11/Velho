@@ -102,13 +102,15 @@ def finish(P, name, G, look, color, top, rng, tris=9000, pages=1, unit_=1., hang
     W = V * v + lo + .5 * v; N = way(soft, W); n_ = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]); flip = (n_ * N[F].mean(1)).sum(1) < 0; F[flip] = F[flip][:, ::-1]
     n_[flip] *= -1; own = np.zeros_like(W); [np.add.at(own, F[:, j], n_) for j in range(3)]; own = S.unit(own); off = (N * own).sum(1) < .8; N[off] = S.unit(N[off] * .25 + own[off])       # where the soft shape leans away from the triangles, a pale splinter would show
     area = np.linalg.norm(n_, axis=1); F = F[area > 1e-9]; c = W[F].mean(1); foot0 = max(W[:, 2].min(), 0); high = W[:, 2].max()
+    fine = (np.linalg.norm(np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]), axis=1).sum() / 2 / pages / .6) ** .5 / SIZE      # studs in one pixel: one number for the whole stone, or its pages would not match
     ways = np.quantile(c[:, 2], np.linspace(0, 1, pages + 1)); ways[-1] += 1; ways[0] -= 1; out = []
+    luck = int(rng.integers(1000))                           # one for all pages: with one for each, every page had its own stains and a seam round it
     for k in range(pages):
         sel = F[(c[:, 2] >= ways[k]) & (c[:, 2] < ways[k + 1])]
         if not len(sel): continue
         use, idx = np.unique(sel, return_inverse=True); vv, nn, ff = W[use], N[use], idx.reshape(-1, 3).astype(np.uint32)
         A = xatlas.Atlas(); A.add_mesh(vv.astype(np.float32), ff, nn.astype(np.float32)); co = xatlas.ChartOptions(); co.max_iterations = 2; co.normal_deviation_weight = 1.2; po = xatlas.PackOptions(); po.resolution = SIZE; po.padding = 4; po.bilinear = True; A.generate(co, po)
-        vm, fi, uv = A[0]; vm, fi = vm.astype(int), fi.astype(int); pic, bump = _paint(vv[vm], nn[vm], fi, uv, at, way, gr, wide, wider, f, look, np.asarray(color, float), np.asarray(top, float), dict(foot=foot, foot0=foot0, high=high, moss=moss, seams=seams, v=v, u=unit_, bright=bright, src=G.src), int(rng.integers(1000)))
+        vm, fi, uv = A[0]; vm, fi = vm.astype(int), fi.astype(int); pic, bump = _paint(vv[vm], nn[vm], fi, uv, at, way, gr, wide, wider, f, look, np.asarray(color, float), np.asarray(top, float), dict(foot=foot, foot0=foot0, high=high, moss=moss, seams=seams, v=v, u=unit_, bright=bright, src=G.src, fine=fine), luck)
         out.append((vv[vm][fi], nn[vm][fi], uv[fi], pic, bump))
     fringe = []
     if hang:                                                 # moss that hangs over an edge, where level turns steep
@@ -162,8 +164,8 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     fuzz = fbm(pl, .32 * u, 3, (1, 1, 2.2), 2); gx, gy = (fbm(pl + T * e, .32 * u, 3, (1, 1, 2.2), 2) - fuzz) * .05 * u, (fbm(pl + B * e, .32 * u, 3, (1, 1, 2.2), 2) - fuzz) * .05 * u
     dx, dy = ((hx - h0) * (1 - .8 * grown) + gx * grown) / e, ((hy - h0) * (1 - .8 * grown) + gy * grown) / e; full = S.unit(fine - T * (dx * 1.1)[:, None] - B * (dy * 1.1)[:, None])
     nt = np.stack([(full * T).sum(1), (full * B).sum(1), np.maximum((full * n).sum(1), .15)], 1); nt = S.unit(nt)
-    wide_ = (np.linalg.norm(np.cross(e1, e2), axis=1).mean() / np.abs(det).mean()) ** .5 / SIZE       # studs in one pixel
-    tile = np.clip(512 * wide_ * 1.15, 5 * u, 60); grain_, g0 = _sharp(look, pl, n, tile); grain_ = grain_ + .6 * (_sharp(look, pl[:, [1, 2, 0]] + 3.1, n[:, [1, 2, 0]], tile * .43)[0] - 1); s_ = tile / 512 * 1.5; gx, gy = (_sharp(look, pl + T * s_, n, tile)[1] - g0), (_sharp(look, pl + B * s_, n, tile)[1] - g0); dull = (1 - .75 * grown)[:, None]
+    wide_ = o["fine"] #       # studs in one pixel
+    tile = np.clip(512 * wide_ * 1.15, 3 * u, 60); grain_, g0 = _sharp(look, pl, n, tile); grain_ = grain_ + .6 * (_sharp(look, pl[:, [1, 2, 0]] + 3.1, n[:, [1, 2, 0]], tile * .43)[0] - 1); s_ = tile / 512 * 1.5; gx, gy = (_sharp(look, pl + T * s_, n, tile)[1] - g0), (_sharp(look, pl + B * s_, n, tile)[1] - g0); dull = (1 - .75 * grown)[:, None]
     nt = S.unit(nt - np.stack([gx, gy, gx * 0], 1) * 2.6 * dull * nt[:, 2:]); nt[:, 2] = np.maximum(nt[:, 2], .4); nt = S.unit(nt)
     # light that a painter puts in: shut corners dark, worn edges pale, a soft change of tone from foot to top
     shut = np.ones(len(p)); q = p + fine * v * .5
