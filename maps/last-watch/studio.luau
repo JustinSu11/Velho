@@ -454,9 +454,9 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 3.6
-L.Ambient = Color3.fromRGB(112, 130, 156)
-L.OutdoorAmbient = Color3.fromRGB(130, 152, 178)
+L.Brightness = 4
+L.Ambient = Color3.fromRGB(134, 150, 172)
+L.OutdoorAmbient = Color3.fromRGB(140, 160, 184)
 L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
@@ -476,7 +476,7 @@ for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
 end
 fx("Sky", mirrored, Lighting)
 fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.5 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.13, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.1, TintColor = Color3.fromRGB(255, 253, 244) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
@@ -544,13 +544,21 @@ for _, l in scene.lights do
 	if l.kind == "pale" then
 		strong *= 0.4
 	elseif at.Z < -105 and at.Y < 20 then -- behind the arch, the brightest spot of the way on
-		strong *= 2.4
+		strong *= 2.5
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
 	end
+	local range: number = l.range
+	if l.kind == "sick" then
+		range *= 0.55 -- further out it paints the standing stones green
+	elseif range == 50 then
+		range = 32 -- further out the campfire turns a trunk orange that stands alone in the view of the giant
+	elseif at.Z < -105 and at.Y < 20 then
+		range = 40
+	end
 	fx("PointLight", {
 		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
-		Range = if l.kind == "sick" then l.range * 0.65 else l.range, -- further out it paints the standing stones green
+		Range = range,
 		Brightness = strong,
 		Shadows = false,
 	}, anchor(at))
@@ -579,7 +587,7 @@ for _, info in scene.parts do
 			Color = WARM,
 			Range = 16,
 			Angle = 110,
-			Brightness = 5,
+			Brightness = 3, -- weaker than the gate, which has to be the brightest warm spot
 			Face = Enum.NormalId.Bottom,
 			Shadows = false,
 		}, lamp)
@@ -603,7 +611,7 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Color = Color3.fromRGB(150, 190, 255),
 		Range = 58,
 		Angle = 80,
-		Brightness = 3,
+		Brightness = 5,
 	})
 end
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
@@ -628,7 +636,7 @@ aim(
 	Vector3.new(104, 44, 14),
 	Vector3.new(85, 26, -28),
 	"Edge",
-	{ Color = PALE, Range = 60, Angle = 70, Brightness = 5 }
+	{ Color = PALE, Range = 60, Angle = 70, Brightness = 10 }
 )
 aim(
 	Vector3.new(66, 4, -22),
@@ -641,14 +649,16 @@ aim(
 	Vector3.new(-56, 26, -22),
 	Vector3.new(-72, 8, -42),
 	"Wreck",
-	{ Color = WARM, Range = 46, Angle = 80, Brightness = 2.5 }
+	{ Color = WARM, Range = 46, Angle = 80, Brightness = 6 }
 )
 aim(
 	Vector3.new(-40, 12, -4),
 	Vector3.new(-48, 1, -12),
 	"Oil",
-	{ Color = WARM, Range = 24, Angle = 100, Brightness = 2 }
+	{ Color = WARM, Range = 24, Angle = 100, Brightness = 3 }
 )
+-- behind the well, so that the puddle in its shadow looks wet and not like a stain
+fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.2, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
 -- the giant you see when you look back from the gate
 aim(
 	Vector3.new(-52, 60, 72),
@@ -662,11 +672,12 @@ for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48
 end
 -- cool light on the trees and cliff behind the camp, so that its fire stands out
 for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
-	fx(
-		"PointLight",
-		{ Color = Color3.fromRGB(150, 196, 232), Range = 46, Brightness = 1.1, Shadows = false },
-		anchor(at)
-	)
+	fx("PointLight", {
+		Color = Color3.fromRGB(150, 196, 232),
+		Range = 46,
+		Brightness = if at.X == 88 then 1.6 else 1.1,
+		Shadows = false,
+	}, anchor(at))
 end
 for _, f in scene.fires do
 	local at, big = Vector3.new(f[1], f[2], f[3]), math.clamp(f[4], 1.6, 9)
