@@ -414,7 +414,7 @@ def _(P):
         a = i / 9 * 6.283 + r(-.2, .2); d = np.array([math.cos(a), math.sin(a), 0]); n = np.array([-d[1], d[0], 0]) * r(-4, 4); f = r(17, 25); tube(P, "bark", c * r(.85, 1.05), [d * 6 + [0, 0, 14], d * 10 + [0, 0, 6.5], d * f * .74 + n * .5 + [0, 0, 3], d * f + n + [0, 0, -2.5]], [3.2, 3, 2, .5], 9, .1, top=MOSS, topat=.75)
     for z, a in ((13, 4.2), (27, 5.3), (38, 3.7)):           # shelves of fungus and a knot hole
         q = at[0](z, 0) + np.array([math.cos(a), math.sin(a), 0]) * at[1](z) * 1.02
-        for k in range(4): T = S.hull(np.array([(math.cos(t) * 2.2, math.sin(t) * 1.8, h) for t in np.arange(9) * .7 for h in (0, .4)]) * r(.6, 1.1)) + q + [r(-1.5, 1.5), 0, k * 1.5]; P.add("cloth", T, S.paint(T, rgb("B98F62"), low=.6, top=rgb("E0BE8A")))
+        for k in range(4): T = S.hull(np.array([(math.cos(t) * 2.2, math.sin(t) * 1.8, h) for t in np.arange(9) * .7 for h in (0, .4)]) * r(.4, .75)) + q * [.97, .97, 1] + [r(-1.5, 1.5), 0, k * 1.3]; P.add("cloth", T, S.paint(T, rgb("6E5A48"), low=.5, top=rgb("8C7862")))
     for i in range(8):
         a = i * .785 + r(-.2, .2); e = np.array([math.cos(a) * r(18, 28), math.sin(a) * r(18, 28), r(76, 96)]); limb(P, "bark", c * .8, (0, 0, r(54, 76)), e, 2.6, .9, 5, 2.4); leaves(P, GREEN, e, (26, 25, 11), 60, 3, 1)
         for k in range(2): b = r(0, 6.283); leaves(P, [v * r(.85, 1.1) for v in GREEN], e + [math.cos(b) * 10, math.sin(b) * 10, r(1, 6)], (r(11, 17), r(11, 17), r(5, 8)), 30, 2.8, 1)
@@ -710,7 +710,18 @@ def drift(name, cols, n, wide):
             a, k = r(0, 6.283), wide * r(0, 1) ** .8; p = np.array([math.cos(a) * k, math.sin(a) * k * .6, .06 + .3 * r(0, 1) * (1 - k / wide)]); d = turn(r(0, 360)) @ np.array([r(.2, .42), 0, r(-.05, .1)]); q = np.array([-d[1], d[0], 0]) * .6 + [0, 0, r(.04, .16)]; w = q * [-1, -1, 1]; c = cols[i % len(cols)] * r(.6, 1.1)
             T += [[p - d, p + w, p], [p + w, p + d, p], [p - d, p, p + q], [p, p + d, p + q]]; C += [[c * .75] * 3, [c * .8] * 3, [c * 1.05] * 3, [c] * 3]
         P.add("leaf", np.array(T), np.clip(C, 0, 1), np.tile([0, 0, 1.], (len(T), 3, 1)))
-drift("drift_a", [rgb("8A6A42"), rgb("9A7A4A"), rgb("6E5A44"), rgb("7C6A3C")], 46, 2.5); drift("drift_b", [rgb("7E5A64"), rgb("8A6A4A"), rgb("5E5050")], 38, 2.2)
+drift("drift_a", [rgb("54483A"), rgb("665640"), rgb("463E36"), rgb("5A5638"), rgb("7A6444")], 30, 2.5); drift("drift_b", [rgb("5A444E"), rgb("5E4E40"), rgb("463E40")], 26, 2.2)
+def cushion(name, wide, n):
+    @kit(name, False)
+    def _(P):
+        """Moss that swells out of the ground: low uneven cushions whose rim lies under the soil, so that no edge shows."""
+        for j in range(n):
+            o = np.array([r(-1, 1), r(-1, 1)]) * wide * .7 * (j > 0); w = wide * r(.55, 1) * (1 if j == 0 else .6); A = np.linspace(0, 6.2832, 19); K = np.array([0, .35, .62, .84, 1.]); f = 1 + .2 * np.sin(A * 3 + j * 2 + wide) + .12 * np.sin(A * 5 + j) + .08 * np.sin(A * 7 + 2 * j)
+            x, y = o[0] + np.cos(A) * K[:, None] * f * w, o[1] + np.sin(A) * K[:, None] * f * w * .75; h = .34 * np.clip(np.cos(K * 1.5708), 0, 1)[:, None] ** .7; z = h * (.75 + .5 * BK.noise(np.stack([x, y, x * 0], -1).reshape(-1, 3), .9, j).reshape(x.shape)) - .1 * K[:, None] ** 3; V = np.stack([x, y, z], -1)
+            c = MOSS * r(.72, .95) * (.5 + .6 * np.cos(K * 1.5)[:, None, None]) * (1 + .25 * BK.noise(np.stack([x, y, x * 0], -1).reshape(-1, 3), .5, 7).reshape(x.shape)[..., None]); N_ = unit3(np.stack([np.cos(A) * K[:, None] * .6, np.sin(A) * K[:, None] * .6, np.ones(x.shape)], -1))
+            q = lambda M: np.concatenate([np.stack([M[:-1, :-1], M[1:, :-1], M[1:, 1:]], 2).reshape(-1, 3, 3), np.stack([M[:-1, :-1], M[1:, 1:], M[:-1, 1:]], 2).reshape(-1, 3, 3)[18:]]); P.add("moss", q(V), np.clip(q(c), 0, 1), q(N_))
+unit3 = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
+cushion("moss_a", 1.9, 4); cushion("moss_b", 1.2, 3); cushion("moss_c", 2.6, 5)
 @kit("bough", False)
 def _(P):
     """A long limb that reaches out over the floor, heavy with leaves and hanging vines. It starts inside a trunk."""
@@ -877,7 +888,7 @@ def ground():
                 j = (i + 1) % n; A, B, C, D = (full(G[p][q], p) for p, q in ((m, i), (m + 1, i), (m + 1, j), (m, j))); ca, cb, cc, cd = tone(A, m), tone(B, m + 1), tone(C, m + 1), tone(D, m)
                 P.add(mat, np.array([[A, B, C], [A, C, D]] if m else [[A, B, C]]), np.array([[ca, cb, cc], [ca, cc, cd]] if m else [[ca, cb, cc]]))
     def brew():                                              # the acid: slow swirls, foam rings where the fall lands, scum along the shore
-        n, m = 140, 44; a = np.linspace(0, 6.2832, n + 1); k = 20.5 * (1 + .09 * np.sin(a * 3) + .06 * np.sin(a * 5 + 1) + .035 * np.sin(a * 9 + 2) + .03 * np.sin(a * 16 + 1) + .02 * np.sin(a * 27)); R_ = np.linspace(0, 1, m + 1) ** .8; x = L.ACID[0] + np.cos(a)[None] * k * R_[:, None]; y = L.ACID[1] + np.sin(a)[None] * k * R_[:, None]; p = np.stack([x, y, x * 0], -1).reshape(-1, 3); z0 = float(L.height(*L.ACID)) + 1.5
+        n, m = 140, 44; a = np.linspace(0, 6.2832, n + 1); k = 20.5 * (1 + .09 * np.sin(a * 3) + .06 * np.sin(a * 5 + 1) + .035 * np.sin(a * 9 + 2) + .03 * np.sin(a * 16 + 1) + .02 * np.sin(a * 27)); R_ = np.linspace(0, 1, m + 1) ** .8; x = L.ACID[0] + np.cos(a)[None] * k * R_[:, None]; y = L.ACID[1] + np.sin(a)[None] * k * R_[:, None]; p = np.stack([x, y, x * 0], -1).reshape(-1, 3); z0 = float(L.height(*L.ACID)) + 1.05
         w = np.stack([BK.noise(p, 9, 0), BK.noise(p, 9, 1), p[:, 0] * 0], -1) * 3.2; big = BK.noise(p + w, 8, 2).reshape(x.shape); vein = np.abs(BK.fbm(p + w * 1.5, 6.5, 3, n=2)).reshape(x.shape); d = np.hypot(x - 59, y - 28); shore = R_[:, None] + .045 * BK.noise(p, 3.4, 1).reshape(x.shape)
         ring = np.clip(1 - np.abs((d + 1.3 * big) % 3.4 - 1.7) / .42, 0, 1) * BK.step(13, 5, d); scum = BK.step(.86, .91, shore) * (1 - BK.step(.93, .97, shore)); foam = np.clip(BK.step(6.2, 3, d + 1.2 * big) + ring * .55 + .75 * scum + .5 * BK.step(.09, .02, vein), 0, 1)[..., None]
         c = rgb("245C14") + (rgb("6FC026") - rgb("245C14")) * np.clip(.45 + .5 * big, 0, 1)[..., None]; c = c * (1 - .45 * BK.step(.72, .9, shore))[..., None]; c = c + (rgb("CDF77E") - c) * foam * .72; c = c * (1 - .72 * BK.step(.955, .995, shore))[..., None]; V_ = np.stack([x, y, z0 + .1 * foam[..., 0] + .05 * big], -1)
@@ -886,8 +897,8 @@ def ground():
         q = np.array([[p[0] / (size * 2.2), p[1] / size, 0.]]); return float(np.clip((BK.noise(q, 1., 5)[0] + .45 * BK.noise(q * 3, 1., 6)[0]) * 2.6 - .25, 0, 1))
     def oil(p, m):                                           # black and glossy, the rainbow only near the rim
         if m == 9: return rgb("5A442C")
-        if m == 8: return rgb("1C130E")
-        k = (p[0] * .55 + p[1] * .35 + 1.6 * math.sin(p[1] * .5) + 1.1 * math.sin(p[0] * .7)) % 3.6; film = (rgb("9A6A2A") if k < .7 else rgb("8A3A6A") if k < 1.3 else rgb("2F6A90") if k < 1.9 else rgb("3E8060") if k < 2.5 else rgb("1A141C")); base = rgb("120E14") + (rgb("7C93A4") - rgb("120E14")) * .75 * sheen(p, 5.)
+        if m == 8: return rgb("2E2118")
+        k = (p[0] * .55 + p[1] * .35 + 1.6 * math.sin(p[1] * .5) + 1.1 * math.sin(p[0] * .7)) % 3.6; film = (rgb("C08A3A") if k < .7 else rgb("A84C84") if k < 1.3 else rgb("3F86B4") if k < 1.9 else rgb("4FA07A") if k < 2.5 else rgb("3A2C22")); base = rgb("3A2C22") + (rgb("A8B4B0") - rgb("3A2C22")) * .9 * sheen(p, 4.)
         return base + (film - base) * ((.85 if m >= 6 else .3 if m == 5 else 0) * (.5 + .5 * math.sin(p[0] * .9 + p[1] * 1.3)))
     brew(); pool("oil", L.OIL, 9.5, None, oil, .1, 1.3); pool("oil", (34, -43), 5, None, oil, .12, 4)
     tries = [0]; wet = lambda p, m: rgb("4A4A3E") if m == 9 else rgb("2C3A38") if m == 8 else rgb("22363C") + (rgb("A9C4CC") - rgb("22363C")) * .8 * sheen(p, 3.)
@@ -1009,7 +1020,18 @@ def place():
         if v < -1.2 or (v > .9 and w < .64) or not dry(x, y) or not clear(x, y, .3) or (abs(x) < 13 and y > 84): continue
         put("sward_c" if v > .9 or r(0, 1) < .5 else "sward_b", x, y, float(L.height(x, y)) + (.12 if v > .9 else 0), r(0, 360), r(.55, 1) if v > .9 else r(.7, 1.1)); N += 1
     N = 0
-    while N < 300:                                           # leaves blown together, most of them where people walk
+    while N < 330:                                           # moss in the joints of the paving, along its edge and where nobody treads
+        x, y = r(-L.RX, L.RX), r(-96, 96); v = float(L.road(x, y)); t = float(L.track(x, y)); w = float(wild(x, y))
+        if L.edge(x, y) > 1 or not (v > -2.5 or t > -2.5) or (v > 2 and w < .5) or (t > 1.5 and clump(x, y) < .6) or not dry(x, y) or not clear(x, y, -.4) or blight(x, y) > .6: continue
+        put("moss_" + "abc"[N % 3], x, y, float(L.height(x, y)) + (.2 if v > .5 else .02), r(0, 360), r(.55, 1.1)); N += 1
+    for n, bx in boxes.items():                              # and round the foot of every old stone
+        if not n.startswith(("stone_", "wall_", "well", "warden_")): continue
+        m = np.array(bx[:2], float); c_ = [np.array(q) for q in L.corners(bx)]
+        for k in range(8):
+            p, q = c_[k % 4], c_[(k + 1) % 4]; x, y = p + (q - p) * r(0, 1) + unit((p + q) / 2 - m) * r(-.2, .9)
+            if math.hypot(x - L.ACID[0], y - L.ACID[1]) > 22: put("moss_" + "abc"[k % 3], x, y, float(L.height(x, y)) + .05, r(0, 360), r(.5, .95))
+    N = 0
+    while N < 190:                                           # leaves blown together, most of them where people walk
         x, y = r(-L.RX, L.RX), r(-L.RY, L.RY); v = float(L.road(x, y)); t = float(L.track(x, y))
         if y < -80 or L.edge(x, y) > 1 or (v < 0 and t < -1.5) or not dry(x, y) or not clear(x, y, .2) or (v > 0 and r(0, 1) < .78): continue
         put("drift_b" if r(0, 1) < float(blight(x, y)) else "drift_a", x, y, float(L.height(x, y)) + (.3 if v > .5 else .04), r(0, 360), r(.6, 1.2)); N += 1
@@ -1032,13 +1054,13 @@ def place():
     for i in range(44):                                      # and along the shore of the acid, so that it doesn't end in a clean line
         a = i / 44 * 6.283 + r(-.06, .06); k = 20.5 * (1 + .09 * math.sin(a * 3) + .06 * math.sin(a * 5 + 1)) + r(-.5, 1.6); x, y = L.ACID[0] + math.cos(a) * k, L.ACID[1] + math.sin(a) * k
         if math.hypot(x - 84, y - 28) < 15: continue
-        s = r(.16, .5) if i % 3 else r(.5, .75); put("rubble" + "abc"[i % 3], x, y, max(float(L.height(x, y)), float(L.height(*L.ACID)) + 1.2) - 1.5 * s, r(0, 360), s, solid=False)
+        s = r(.16, .5) if i % 3 else r(.5, .75); put("rubble" + "abc"[i % 3], x, y, max(float(L.height(x, y)), float(L.height(*L.ACID)) + .8) - 1.5 * s, r(0, 360), s, solid=False)
     for i in range(420):                                     # the slope below the cliffs and round the feet of the giants
         a = r(0, 6.283); q = foot(a, r(1.0, 1.2)); x, y = math.cos(a) * q, math.sin(a) * q
         if y > 60 and abs(x) < 24: continue
         put("fern" if i % 4 == 0 else "sward_a", x, y, yaw=r(0, 360), scale=r(1.1, 1.9))
     for x, y, z, a, k in ((62, -124, 46, 44, 1.2),): put("bough", x, y, z, a, k)   # a limb of an old tree, across the open sky
-    for i in range(13): a = i * 1.05; put("bubbles", L.ACID[0] + math.cos(a) * r(3, 17), L.ACID[1] + math.sin(a) * r(3, 17), float(L.height(*L.ACID)) + 1.45, r(0, 360), r(.6, 1.2))
+    for i in range(13): a = i * 1.05; put("bubbles", L.ACID[0] + math.cos(a) * r(3, 17), L.ACID[1] + math.sin(a) * r(3, 17), float(L.height(*L.ACID)) + 1., r(0, 360), r(.6, 1.2))
 
 ROBLOX = {"stone": "Slate", "pave": "Slate", "rock": "Slate", "wood": "Wood", "bark": "Wood", "root": "Wood", "planks": "WoodPlanks", "metal": "Metal", "cloth": "Concrete", "leaf": "Concrete",
           "damp": "Slate", "earth": "Ground", "grass": "Concrete", "fire": "Neon", "glow": "Neon", "acid": "Neon", "water": "SmoothPlastic", "glass": "Glass", "oil": "SmoothPlastic"}
