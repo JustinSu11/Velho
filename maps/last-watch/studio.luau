@@ -266,8 +266,9 @@ local DIM: { [string]: Color3 } = {
 	fire = Color3.new(0.85, 0.6, 0.5),
 }
 local GLOW: { [string]: number } = { acid = 0.12, glow = 0.1, fire = 0, glass = 0.45, water = 0.35 }
-Lighting.ClockTime = 10.6
-Lighting.GeographicLatitude = -28
+-- the one key light: cool, steep and from the west, so that every giant, stone and trunk has a lit and a shaded side
+Lighting.ClockTime = 14
+Lighting.GeographicLatitude = 25
 local SUN = Lighting:GetSunDirection()
 -- Tree crowns cast shadows, or the sun leaks through and leaves white slivers on the edges behind them.
 -- Only these let it through, where their shadow would fall on the middle.
@@ -453,29 +454,29 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 1.2
-L.Ambient = Color3.fromRGB(92, 110, 140)
-L.OutdoorAmbient = Color3.fromRGB(97, 120, 154)
-L.ColorShift_Top = Color3.fromRGB(130, 160, 205) -- dusk: what warmth there is comes from the lamps
+L.Brightness = 2.5
+L.Ambient = Color3.fromRGB(112, 128, 154)
+L.OutdoorAmbient = Color3.fromRGB(116, 136, 166)
+L.ColorShift_Top = Color3.fromRGB(120, 155, 205) -- dusk: what warmth there is comes from the lamps
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
-L.ShadowSoftness = 0.25
+L.ShadowSoftness = 0.15
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(80, 108, 126) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(98, 128, 146) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
--- It starts behind the nearest trees and thickens fast, so they stay dark and the background goes pale.
-L.FogStart = 105
-L.FogEnd = 500
+-- Clear round the player, then thicker with every layer: stones, giants, trees, cliffs.
+L.FogStart = 75
+L.FogEnd = 440
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
 	mirrored["Skybox" .. side] = "rbxasset://textures/blackBkg_square.png"
 end
 fx("Sky", mirrored, Lighting)
-fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.3 }, Lighting)
-fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.16, TintColor = Color3.fromRGB(248, 252, 255) }, Lighting)
+fx("BloomEffect", { Intensity = 0.45, Size = 26, Threshold = 1.5 }, Lighting)
+fx("ColorCorrectionEffect", { Saturation = 0.05, Contrast = 0.1, TintColor = Color3.fromRGB(248, 252, 255) }, Lighting)
 fx("SunRaysEffect", { Intensity = 0.06, Spread = 0.8 }, Lighting)
 
 do
@@ -715,7 +716,7 @@ local function motes(at: Vector3, size: Vector3, color: Color3, rate: number, ri
 end
 motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.5)
 motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
-motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 40, 2.5, 0.4)
+motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 14, 2.5, 0.25)
 motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.15)
 
 -- the acid boils: bubbles that swell and burst on the pool
