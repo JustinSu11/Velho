@@ -18,7 +18,7 @@ from solid import Piece, rgb, box, beam, tube, rock, leaves, turn, unit
 
 PAVE, MASON, CLIFF = rgb("BDB8A4"), rgb("B9BCAF"), rgb("757F78")
 MOSS, GRASS, EARTH = rgb("587F55"), rgb("456E58"), rgb("6C5D4C")
-WOOD, DARKWOOD, PLANK, ENDS = rgb("806350"), rgb("5A473C"), rgb("98795A"), rgb("BFA078")
+WOOD, DARKWOOD, PLANK, ENDS = rgb("806350"), rgb("5A473C"), rgb("98795A"), rgb("8A6E50")
 IRON, CLOTH, DYE, ROPE = rgb("49515B"), rgb("E3D6B0"), rgb("35705E"), rgb("BFA373")
 GREEN = [rgb("17393F"), rgb("2F6A5C"), rgb("69A070")]
 PLUM = [rgb("3D2A48"), rgb("7C4066"), rgb("C27A86")]   # only the blight tree wears this
@@ -97,7 +97,7 @@ def planks(P, w, d, at, R=None, broken=.0, color=PLANK, across=False):
 def rail(P, a, b, z, h=2.8, broken=0., rope=False):
     a, b = np.array([*a, z], float), np.array([*b, z], float); n = max(2, round(np.linalg.norm(b - a) / 3))
     for i in range(n + 1):
-        p = a + (b - a) * i / n; beam(P, WOOD * r(.85, 1.05), p, p + [r(-.1, .1), r(-.1, .1), h * (1 if r(0, 1) > broken else .5)], .5)
+        p = a + (b - a) * i / n; beam(P, WOOD * r(.85, 1.05), p - [0, 0, 1.3 if rope else 0], p + [r(-.1, .1), r(-.1, .1), h * (1 if r(0, 1) > broken else .5)], .5)
         if rope:
             for k in (.86,): t = np.linspace(0, 6.283 * 4, 49); tube(P, "cloth", ROPE * r(.7, .95), [p + [math.cos(v) * .35, math.sin(v) * .35, h * k - .17 + .34 * j / 48 + .05 * math.sin(v + i)] for j, v in enumerate(t)], .05, 6, 0)
         if i < n and r(0, 1) > broken:
@@ -186,11 +186,13 @@ def _(P):
     box(P, "stone", rgb("D9A56C"), (0, 1.5, 14.2), (13, 15, 1.4), low=1); box(P, "stone", rgb("D9A56C"), (0, 7.2, 12.4), (13, 1, 3), low=1)
     hot, mid, dim = rgb("FFE9BC"), rgb("F0A452"), rgb("7A4426")                                      # a far arch of light, brightest low down, with bars of the inner gate before it
     arch = lambda k: [np.array([x * k, 8.6, 6.6 + (z - 6.6) * k]) for x, z in [(-5.2, 0)] + [(-math.cos(t) * 5.2, 7 + math.sin(t) * 5) for t in np.linspace(0, 3.1416, 13)] + [(5.2, 0)]]
-    A = [arch(k) for k in (.001, .38, .72, 1)]
+    A = [[v + [0, 7.4, .2] for v in arch(k)] for k in (.001, .4, .76, 1.08)]
+    for s in (-1, 1): masonry(P, 7.6, 19, 1.4, at=(s * 6.1, 12.4, 0), R=turn(90), color=MASON * .85)
+    box(P, "stone", rgb("D9A56C"), (0, 12.4, 16.6), (13, 8, 1.4), low=1)
+    box(P, "stone", rgb("D9A56C"), (0, 17.3, 9), (14, 1.2, 18), low=1)
+    for i in range(9, 14): box(P, "stone", PAVE * r(.92, 1.05), (0, -5 + i * 1.5, 6.4), (10.4, 1.7, .9), b=.12, low=.95)
     for u, v, c0, c1 in zip(A, A[1:], (hot, hot, mid), (hot, mid, dim)):
         for i in range(len(u)): j = (i + 1) % len(u); P.add("glow", np.array([[u[i], v[i], v[j]], [u[i], v[j], u[j]], [u[i], v[j], v[i]], [u[i], u[j], v[j]]]), np.array([[c0, c1, c1], [c0, c1, c0], [c0, c1, c1], [c0, c0, c1]]))
-    for x in (-3.4, -1.7, 1.7, 3.4): beam(P, IRON, (x, 7.7, 5), (x, 7.7, 12), .34, mat="metal")
-    for z in (7.6, 10): beam(P, IRON, (-5, 7.7, z), (5, 7.7, z), .3, mat="metal")
     lattice(P, (24, 14), (15, 11), 18, 52, 3); planks(P, 19, 12, (0, 0, 29.6), color=PLANK * .85); planks(P, 23, 17, (0, 0, 52.6))
     for a, b in (((-11, -8), (11, -8)), ((-11, 8), (11, 8)), ((-11, -8), (-11, 8)), ((11, -8), (11, 8))): rail(P, a, b, 52.8, 3)
     for x in (-1, 1):
@@ -252,6 +254,7 @@ def _(P):
         x = r(-20, 14); q = S.rng.choice([-1, 1]); beam(P, WOOD * r(.75, 1.05), (x, q * r(7, 10), -.3), (x + r(-4, 4), q * r(2, 4.6), r(5, 11.5)), r(.4, .85))
     for k in range(12): box(P, "planks", PLANK * r(.7, 1), (r(-20, 18), S.rng.choice([-1, 1]) * r(5.4, 8), .2), (r(2.5, 5), 1, .35), turn(r(0, 180), r(-6, 6)))
     planks(P, 4.4, 12, (-14, -8.3, 4.4), turn(8) @ turn(0, 50), broken=.0)                       # the way up
+    P.g.pop("metal", None)
     for m_, l in P.g.items():                                # years in the rain: gray wood, green where water stands
         for i, (t, n_, c) in enumerate(l): up_ = np.clip((n_[..., 2:] - .6) * 2.5, 0, 1) * (S.rng.random((len(t), 1, 1)) < .5) * .45; c = c * .5 + c.mean(-1, keepdims=True) * np.array([1., .97, .9]) * .5; l[i] = (t, n_, c + (MOSS * .8 - c) * up_)
 
@@ -287,7 +290,7 @@ def standing(name, h, cut):
     def _(P):
         """A tall split stone, leaning, its head broken off, the old watch's mark cut into both sides."""
         lean = turn(0, r(-3, 3), cut * 6).T
-        for k, (x, tall, wide) in enumerate(((-.8, h, 3.6), (1.5, h * r(.76, .88), 2.7))):
+        for k, (x, tall, wide) in enumerate(((-.8, h, 3.6), (1.25, h * r(.76, .88), 3.1))):
             T = S.hull(np.array([(x + sx * wide / 2 * m, sy * 1.65 * m, z + (sx * cut * 1.7 + sy * .5) * (z == tall)) for sx in (-1, 1) for sy in (-1, 1) for z, m in ((-1.6, 1.18), (tall * .45, 1.02), (tall, .7))]) + S.rng.uniform(-.28, .28, (12, 3))) @ lean; P.add("stone", T, MASON * (1.04 - .07 * k))
         for k in range(6): a = k * 1.05 + r(-.3, .3); rock(P, "stone", MASON * r(.85, 1), (math.cos(a) * 3.1, math.sin(a) * 2.2, r(-.3, 0)), (r(1.2, 2.2), r(1, 1.8), r(.8, 1.3)), 11, .07, turn(r(0, 90), r(-20, 20)))
         face_ = lambda z: 1.65 * np.interp(z, [-1.6, h * .45, h], [1.18, 1.02, .7])      # how far out the stone is at this height
@@ -298,12 +301,12 @@ def standing(name, h, cut):
                 for q in (-1, 1): box(Q, "cut", MASON, (-.5 + q * .5, s * (face_(h * .66 - j * .85) + .42), h * .66 - j * .85), (1.3, 1.7, .34), turn(0, 0, q * 36), b=.04, j=.02, low=1)
             for x_, z_, h_ in ((-1.15, -2.2, 1.0), (-.5, -2.5, 1.7), (.15, -2.2, 1.0)): box(Q, "cut", MASON, (x_, s * (face_(h * .6 + z_) + .42), h * .6 + z_), (.32, 1.7, h_), b=.04, j=.02, low=1)
             P.join(Q, (lean.T, np.zeros(3)))
-        hew(P, name, .075, 1.2, .16, tris=8000, pages=3, foot=2.2, moss=.6, unit_=.6)
+        hew(P, name, .075, 1.2, .16, tris=9000, pages=8, foot=2.2, moss=.6, unit_=.6)
 standing("stone_a", 8, .5); standing("stone_b", 7, -.6); standing("stone_c", 9, .7)
 @kit("stone_d")
 def _(P):
     box(P, "stone", MASON, (0, 0, 1.3), (7, 3.4, 2.8), turn(0, 0, 12), b=.5, j=.3); box(P, "stone", MASON * .92, (-4.3, .6, 1.4), (2.6, 3.2, 3.2), turn(25, 10, -18), b=.5, j=.3)
-    hew(P, "stone_d", .085, 1.4, .16, tris=5000, pages=2, foot=1.6, moss=.6, unit_=.6)
+    hew(P, "stone_d", .085, 1.4, .16, tris=5000, pages=4, foot=1.6, moss=.6, unit_=.6)
 
 def limb(P, mat, color, a, b, r0, r1, n=6, wild=1., sides=7, **k):
     a, b = np.asarray(a, float), np.asarray(b, float); t = np.linspace(0, 1, n)[:, None]
@@ -344,7 +347,7 @@ def _(P):
         p = limb(P, "bark", SICK, (np.interp(z - 9, [4, 12, 22, 32, 42], [.5, -1, -3.5, -4, -1]), 0, z - 9), e, 4.3, .7, 7, 1.3, 9); leaves(P, PLUM, e + [0, 0, 2], (17, 16, 8), 130, 1.7)
         for k in range(6): b = r(0, 6.283); leaves(P, [c * r(.85, 1.16) for c in PLUM], e + [math.cos(b) * 7, math.sin(b) * 7, r(1, 5)], (r(6, 9), r(6, 9), r(3.4, 5)), 46, 1.5, 1)
         leaves(P, PLUM, p[3] + d * 1 + [r(-6, 6), r(-6, 6), 4], (12, 13, 7), 70, 1.8)
-        for k in range(5): q = e + [r(-6, 6), r(-6, 6), -1]; tube(P, "leaf", PLUM[0] * 1.2, [q, q + [r(-.4, .4), 0, -r(4, 7)], q + [r(-.8, .8), 0, -r(8, 13)]], [.22, .16, .05], 4, 0)
+        for k in range(5): q = e + [r(-6, 6), r(-6, 6), -1]; ln_, w0, w1 = r(7, 13), r(0, 6), r(.5, 1.1); v = [q + [w1 * math.sin(w0 + u * 4) * u * 1.6, w1 * math.cos(w0 + u * 3) * u, -ln_ * u] for u in np.linspace(0, 1, 7)]; tube(P, "leaf", PLUM[0] * 1.2, v, np.linspace(.17, .03, 7), 5, 0); [leaves(P, PLUM, v[j], (1.1, 1.1, 1.2), 5, .7, 1) for j in (2, 3, 4, 5)]
     leaves(P, PLUM, (1, 0, 55), (22, 20, 11), 160, 1.8)
     for k in range(12): b = k * .5236; q = 7 + 4 * (k % 2); leaves(P, [c * r(.85, 1.16) for c in PLUM], (1 + math.cos(b) * q, math.sin(b) * q, 56 + r(0, 5)), (9, 9, 5), 50, 1.6, 1)
     SC.carve(P, "bark", SICK, S.rng, v=.34, tris=19000, melt=.8, chip=0, crack=0, bump=.03, grain=.6, moss=2, foot=2)
@@ -375,7 +378,7 @@ def _(P):
             for j in range(8):
                 if (s == -1 and 2 <= j < 5 and i > 2) or (s == 1 and j in (1, 4, 6) and i > 1 + j % 3): continue                        # torn open
                 q = [f(i / n, s, j / 8), f((i + 1) / n, s, j / 8), f((i + 1) / n, s, (j + 1) / 8), f(i / n, s, (j + 1) / 8)]
-                c = ((CLOTH * .68 if j % 2 else DYE * .7 + .06) * (1 - .11 * i) * r(.8, 1.06)) if r(0, 1) > .22 else rgb("6E5C46") * r(.9, 1.1)
+                c = ((CLOTH * .5 if j % 2 else DYE * .5 + .05) * (1 - .11 * i) * r(.8, 1.06)) if r(0, 1) > .3 else rgb("4E4236") * r(.9, 1.1)
                 for t in ((0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)): T.append([q[k] for k in t]); C.append([c] * 3)
         P.add("cloth", np.array(T), np.array(C))
     for x in (-A - .4, A + .4):
@@ -444,7 +447,7 @@ def _(P):
     for k in range(5): tube(Q, "bark", BARK * 1.2, [(-4.4, -1.8 + k * .9, 4), (4, -1.8 + k * .9 + r(-.2, .2), 4)], .5, 7, .06, ("wood", ENDS))
     P.join(Q, (turn(0, 9, 5), np.array([0, 0, .1])))
     def wheel(at, R):
-        W = Piece(); tube(W, "wood", WOOD, [(math.cos(a) * 2.2, 0, math.sin(a) * 2.2) for a in np.linspace(0, 6.283, 49)], .3, 8, 0); tube(W, "metal", IRON, [(math.cos(a) * 2.48, 0, math.sin(a) * 2.48) for a in np.linspace(0, 6.283, 49)], .14, 8, 0)
+        W = Piece(); tube(W, "root", WOOD * .7, [(math.cos(a) * 2.2, 0, math.sin(a) * 2.2) for a in np.linspace(0, 6.283, 49)], .3, 8, 0); tube(W, "metal", IRON, [(math.cos(a) * 2.48, 0, math.sin(a) * 2.48) for a in np.linspace(0, 6.283, 49)], .14, 8, 0)
         for a in np.arange(8) * .785: beam(W, WOOD, (0, 0, 0), (math.cos(a) * 2.1, 0, math.sin(a) * 2.1), .3)
         tube(W, "metal", IRON, [(0, -.5, 0), (0, .5, 0)], .55, 8, 0); P.join(W, (R, np.array(at, float)))
     wheel((-3, 3.3, 2.1), turn(3)); wheel((3, 3.3, 1.9), turn(-4)); wheel((-3, -3.4, 2.4), turn()); wheel((4.4, -5, .5), turn(20, 82))
@@ -635,7 +638,7 @@ def _(P):
     SC.carve(P, "bark", c, S.rng, v=.24, tris=9000, melt=.7, chip=0, crack=0, bump=.03, grain=.34, smooth=.5, moss=.8, thick=.3, top=MOSS * .8, foot=2)
     for z, a, ln in ((13, 2.6, 9), (19, .4, 13), (23, 4.4, 10), (27, 1.4, 11), (30, 3.4, 8)):
         x = np.interp(z, [9, 18, 27, 35], [1.2, .2, 2.6, 5]); d = np.array([math.cos(a), math.sin(a), 0]); n = np.array([-d[1], d[0], 0]); p = [np.array([x, .8, z]), np.array([x, .8, z + 2]) + d * ln * .4, np.array([x, .8, z + 1.2]) + d * ln * .72 + n * 1.6, np.array([x, .8, z + 5]) + d * ln]
-        tube(P, "bark", c, p, [.95, .62, .38, .07], 9, .12); tube(P, "bark", c, [p[1], p[1] + d * 2 - n * 2 + [0, 0, 2.6], p[1] + d * 3 - n * 4 + [0, 0, 3.4]], [.4, .22, .05], 7, .1)
+        tube(P, "root", c * .9, p, [.95, .62, .38, .07], 9, .12); tube(P, "root", c * .9, [p[1], p[1] + d * 2 - n * 2 + [0, 0, 2.6], p[1] + d * 3 - n * 4 + [0, 0, 3.4]], [.4, .22, .05], 7, .1)
         for k in range(S.rng.integers(1, 5)): q = p[1] + (p[2] - p[1]) * r(0, 1); l_ = r(.6, 1) * r(1, 7.5); u_ = r(-.6, .6); tube(P, "leaf", PLUM[0] * r(.8, 1.2), [q, q + [u_, u_ * .4, -l_ * .45], q + [u_ * .4, u_, -l_]], [r(.06, .14), .08, .02], 4, 0)
 
 @kit("thorns")
@@ -658,7 +661,7 @@ cliff("cliff_a", 24, 17, 26, 5, 31); cliff("cliff_b", 20, 16, 36, 5, 32); cliff(
 BOULDERS = [[((0, 0, 1.6), (6.4, 5.2, 5.4)), ((3, -1.6, .6), (3, 2.6, 2.4)), ((-2.2, 1.4, 1), (3.6, 3.4, 3.4))], [((0, 0, 1.2), (7, 4.8, 4.2)), ((-2.6, -1.4, .7), (3.2, 3, 2.8))], [((0, 0, 2), (5, 5, 6)), ((2.4, 1.2, .8), (3.8, 3.2, 3)), ((-1.8, -1.9, .4), (2.6, 2.2, 2))]]
 def boulder(name, parts, seed):
     @kit(name)
-    def _(P): BK.bake(P, name, RK.boulder(parts, .065), "stone", CLIFF * .5 + MASON * .42, MOSS, seed, tris=3400, pages=2, foot=2, hang=12, unit_=.6)
+    def _(P): BK.bake(P, name, RK.boulder(parts, .065), "stone", CLIFF * .5 + MASON * .42, MOSS, seed, tris=3400, pages=3, foot=2, hang=12, unit_=.6)
 for i in range(3): boulder("boulder" + "abc"[i], BOULDERS[i], 51 + i)
 for i in range(3):
     @kit("rubble" + "abc"[i], False)
@@ -727,8 +730,9 @@ def drift(name, cols, n, wide):
         """Fallen leaves blown together: each one curled and on its own, thick in the middle, thin at the rim."""
         T, C = [], []
         for i in range(n):
-            a, k = r(0, 6.283), wide * r(0, 1) ** .8; p = np.array([math.cos(a) * k, math.sin(a) * k * .6, .06 + .3 * r(0, 1) * (1 - k / wide)]); d = turn(r(0, 360)) @ np.array([r(.2, .42), 0, r(-.05, .1)]); q = np.array([-d[1], d[0], 0]) * .6 + [0, 0, r(.04, .16)]; w = q * [-1, -1, 1]; c = cols[i % len(cols)] * r(.6, 1.1)
-            T += [[p - d, p + w, p], [p + w, p + d, p], [p - d, p, p + q], [p, p + d, p + q]]; C += [[c * .75] * 3, [c * .8] * 3, [c * 1.05] * 3, [c] * 3]
+            a, k = r(0, 6.283), wide * r(0, 1) ** .8; p = np.array([math.cos(a) * k, math.sin(a) * k * .6, .06 + .3 * r(0, 1) * (1 - k / wide)]); d = turn(r(0, 360)) @ np.array([r(.16, .32), 0, r(-.04, .06)]); q = np.array([-d[1], d[0], 0]) * .62 + [0, 0, r(.02, .08)]; w = q * [-1, -1, 1]; c = cols[i % len(cols)] * r(.5, 1.) * [.9, 1, .95]
+            l1, l2, r1, r2 = p - d * .45 + q * .8, p + d * .25 + q * .85, p - d * .45 + w * .8, p + d * .25 + w * .85; tip = p + d * 1.25 + [0, 0, .04]
+            T += [[p - d, p, l1], [l1, p, l2], [l2, p, tip], [p - d, r1, p], [r1, r2, p], [r2, tip, p]]; C += [[c * .9, c * .7, c * 1.1]] * 3 + [[c * .75, c * .85, c * .6]] * 3
         P.add("leaf", np.array(T), np.clip(C, 0, 1), np.tile([0, 0, 1.], (len(T), 3, 1)))
 drift("drift_a", [rgb("54483A"), rgb("665640"), rgb("463E36"), rgb("5A5638"), rgb("7A6444")], 30, 2.5); drift("drift_b", [rgb("5A444E"), rgb("5E4E40"), rgb("463E40")], 26, 2.2)
 def cushion(name, wide, n):
@@ -928,20 +932,22 @@ def ground():
         if m == 8: return rgb("17110D")
         k = (p[0] * .55 + p[1] * .35 + 1.6 * math.sin(p[1] * .5) + 1.1 * math.sin(p[0] * .7)) % 3.6; film = (rgb("C08A3A") if k < .7 else rgb("A84C84") if k < 1.3 else rgb("3F86B4") if k < 1.9 else rgb("4FA07A") if k < 2.5 else rgb("3A2C22")); base = rgb("17130F") + (rgb("A8B4B0") - rgb("17130F")) * .75 * sheen(p, 4.)
         return base + (film - base) * ((.85 if m >= 6 else .3 if m == 5 else 0) * (.5 + .5 * math.sin(p[0] * .9 + p[1] * 1.3)))
-    brew(); pool("oil", L.OIL, 9.5, None, oil, .1, 1.3); pool("oil", (34, -43), 5, None, oil, .12, 4)
-    tries = [0]; wet = lambda p, m: rgb("4A4A3E") if m == 9 else rgb("2C3A38") if m == 8 else rgb("22363C") + (rgb("A9C4CC") - rgb("22363C")) * .8 * sheen(p, 3.)
-    def shallow(q, k, w, z=None):
+    def shallow(q, k, w, z=None, black=False):
         """Rain over mud and pebbles: pale sky on it, stones showing near the shore, and wet soil all round that dries outward."""
-        n, m = 96, 20; a = np.linspace(0, 6.2832, n + 1); R_ = np.linspace(0, 1, m + 1) ** .8; far_ = k * 1.3 * (1 + .09 * np.sin(a * 3 + w) + .06 * np.sin(a * 5 + 1) + .15 * np.sin(a * 2 + w * 2) + .05 * np.sin(a * 9 + w * 3))
+        n, m = (150, 46) if black else (96, 20); a = np.linspace(0, 6.2832, n + 1); R_ = np.linspace(0, 1, m + 1) ** .8; far_ = k * 1.3 * (1 + .09 * np.sin(a * 3 + w) + .06 * np.sin(a * 5 + 1) + .15 * np.sin(a * 2 + w * 2) + .05 * np.sin(a * 9 + w * 3))
         x, y = q[0] + np.cos(a)[None] * far_ * R_[:, None], q[1] + np.sin(a)[None] * far_ * R_[:, None]; p = np.stack([x, y, x * 0], -1).reshape(-1, 3); f = lambda s, i: BK.noise(p, s, i).reshape(x.shape)
-        rim = .76 + .05 * np.sin(a * 4 + w) + .035 * np.sin(a * 7 + 2 * w) + .02 * np.sin(a * 13 + w); inner = 13; R2 = np.where(np.arange(m + 1)[:, None] <= inner, (np.arange(m + 1)[:, None] / inner) ** .8 * rim, rim + (1 - rim) * (np.arange(m + 1)[:, None] - inner) / (m - inner)); R_ = R2
+        rim = .76 + .05 * np.sin(a * 4 + w) + .035 * np.sin(a * 7 + 2 * w) + .02 * np.sin(a * 13 + w); inner = 38 if black else 13; R2 = np.where(np.arange(m + 1)[:, None] <= inner, (np.arange(m + 1)[:, None] / inner) ** .8 * rim, rim + (1 - rim) * (np.arange(m + 1)[:, None] - inner) / (m - inner)); R_ = R2
         x, y = q[0] + np.cos(a)[None] * far_ * R_, q[1] + np.sin(a)[None] * far_ * R_; p = np.stack([x, y, x * 0], -1).reshape(-1, 3); deep = np.where(np.arange(m + 1)[:, None] <= inner, rim - R_, (rim - R_) * .9)
-        stone = BK.step(.3, .5, f(.62, 4)) * (1 - BK.step(.16, .5, deep)); sky = BK.step(-.15, .5, BK.noise(p * [.45, 1, 1], 2.6, 5).reshape(x.shape) + .35 * BK.noise(p * [.45, 1, 1], .9, 6).reshape(x.shape)) * BK.step(.0, .22, deep)
-        mix_ = lambda c0, c1, t: c0 + (c1 - c0) * np.clip(t, 0, 1)[..., None]; c = mix_(rgb("7A6A50"), rgb("6C938F"), BK.step(0, .4, deep)); c = mix_(c, rgb("A39A82"), stone * .75); c = mix_(c, rgb("D6E6E2"), sky * .85); c = mix_(c, rgb("DCE8E0"), BK.step(.05, .0, np.abs(deep - .03)) * .45 * (f(1.1, 7) > 0))
-        soil = mix_(EARTH * .42, EARTH * .92, BK.step(.0, .22, -deep)); shore_ = c; c = np.where((np.arange(m + 1) < inner)[:, None, None], c, soil); h = L.height(x, y) + .1 if z is None else x * 0 + z; h = h + .06 * (1 - R_) - .07 * R_ ** 4
+        stone = BK.step(.3, .5, f(.62, 4)) * (1 - BK.step(.16, .5, deep)); sky = BK.step(.0, .28, BK.noise(p * [.45, 1, 1], 2.6, 5).reshape(x.shape) + .35 * BK.noise(p * [.45, 1, 1], .9, 6).reshape(x.shape)) * BK.step(.0, .22, deep)
+        mix_ = lambda c0, c1, t: c0 + (c1 - c0) * np.clip(t, 0, 1)[..., None]; c = mix_(rgb("8A7A5E"), rgb("41686A"), BK.step(0, .3, deep)); c = mix_(c, rgb("A39A82"), stone * .75); c = mix_(c, rgb("D6E6E2"), sky * .85); 
+        if black:                                            # thick brown-black, sky in long streaks, thin rainbow bands along the rim
+            c = mix_(rgb("1E1610"), rgb("9FB0AE"), sky * .8); t_ = (deep * 17 + 1.1 * f(3.2, 3) + .4 * f(1.1, 8)) % 1 * 5; i_ = t_.astype(int) % 5; film = np.array([rgb(h) for h in ("B9802E", "A23E74", "5A4AA8", "2E86A8", "4E9A5E")]); hue = mix_(film[i_], film[(i_ + 1) % 5], t_ % 1); c = mix_(c, hue, BK.step(.3, .05, deep + .1 * f(2.6, 9)) * BK.step(.0, .03, deep) * .8)
+        soil = mix_(EARTH * (.3 if black else .6), EARTH * .92, BK.step(.0, .12, -deep)); shore_ = c; c = np.where((np.arange(m + 1) < inner)[:, None, None], c, soil); h = L.height(x, y) + .1 if z is None else x * 0 + z; h = h + .06 * (1 - R_) - .07 * R_ ** 4
         V_ = np.stack([x, y, h], -1); q4 = lambda A: np.stack([np.stack([A[:-1, :-1], A[1:, :-1], A[1:, 1:]], 2), np.stack([A[:-1, :-1], A[1:, 1:], A[:-1, 1:]], 2)], 2).reshape(-1, 3, 3); T_, C_ = q4(V_), np.clip(q4(c), 0, 1); ok = np.linalg.norm(np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]), axis=1) > 1e-7;
         which = np.repeat(np.arange(m) < inner, n)[:, None].repeat(2, 1).ravel()
-        for mat, s in (("water", ok & which), ("earth", ok & ~which)): P.add(mat, T_[s], C_[s], np.tile([0, 0, 1.], (s.sum(), 3, 1)))
+        for mat, s in (("oil" if black else "water", ok & which), ("earth", ok & ~which)): P.add(mat, T_[s], C_[s], np.tile([0, 0, 1.], (s.sum(), 3, 1)))
+    brew(); shallow(np.array(L.OIL, float), 11.5, 1.3, None, True); shallow(np.array([34., -43]), 5.6, 4, None, True)
+    tries = [0]; wet = lambda p, m: rgb("4A4A3E") if m == 9 else rgb("2C3A38") if m == 8 else rgb("22363C") + (rgb("A9C4CC") - rgb("22363C")) * .8 * sheen(p, 3.)
     for i, (q, k, w) in enumerate((((-13.5, 9), 4, .8), ((-14.6, 2.6), 2.6, 2.2), ((-7.6, 5), 2.4, 4), ((-3, 0), 1.7, 1))):       # the well runs over
         shallow(q, k, w, .185 + .006 * i)
     spots = []                                               # rain stands in the low places of the trodden earth
@@ -1067,6 +1073,11 @@ def place():
         if y < -78 and abs(x) < 9: continue
         if L.edge(x, y) > 1 or not (v > -2.5 or t > -2.5) or (v > 2 and w < .5) or (t > 1.5 and clump(x, y) < .6) or not dry(x, y) or not clear(x, y, -.4) or blight(x, y) > .6: continue
         put("moss_" + "abc"[N % 3], x, y, float(L.height(x, y)) + (.2 if v > .5 else .02), r(0, 360), r(.55, 1.1)); N += 1
+    N = 0
+    while N < 240:
+        x, y = r(-38, 38), r(-96, 88); v = float(L.road(x, y))
+        if v < 0 or not dry(x, y) or not clear(x, y, .2): continue
+        put("pebbles", x, y, float(L.height(x, y)) + .06, r(0, 360), r(.28, .6)); N += 1
     for n, bx in boxes.items():                              # and round the foot of every old stone
         if not n.startswith(("stone_", "wall_", "well", "warden_")): continue
         m = np.array(bx[:2], float); c_ = [np.array(q) for q in L.corners(bx)]
@@ -1103,6 +1114,9 @@ def place():
         a = r(0, 6.283); q = foot(a, r(1.0, 1.2)); x, y = math.cos(a) * q, math.sin(a) * q
         if y > 60 and abs(x) < 24: continue
         put("fern" if i % 4 == 0 else "sward_a", x, y, yaw=r(0, 360), scale=r(1.1, 1.9))
+    for x, y, h, _ in L.WARDENS[2:]:                         # fallen stone banked up round the foot of a giant
+        for i in range(15):
+            a = i * .42 + r(-.1, .1); q = h / 40 * r(8.6, 11.6); k = r(1, 2.1); u, v = x + math.cos(a) * q, y + math.sin(a) * q; put("bouldera" if i % 3 else "rubblea", u, v, float(L.height(u, v)) - 1.1 * k, r(0, 360), k if i % 3 else r(.6, 1))
     for x, y, *_ in L.WARDENS[2:]:                           # the forest floor at the feet of the far giants
         for i in range(110):
             a = r(0, 6.283); q = r(9, 27) if i < 34 else r(26, 52); u, v = x + math.cos(a) * q, y + math.sin(a) * q
@@ -1123,7 +1137,7 @@ def grain(P):
         if m not in P.g: continue
         T, N, C = (np.concatenate([l[i] for l in P.g[m]]) for i in range(3)); F, owner, _ = faces(T, C); lie = np.zeros(len(T), bool)
         for i, o in owner.items():
-            f = F[o]; q = f.poly - f.poly.mean(0); w = np.linalg.svd(q, full_matrices=False)[2][0]; d = np.abs(w[0] * f.u + w[1] * f.v); lie[i] = d[0] > d[1] if abs(f.n[2]) > .7 else d[2] < .7
+            f = F[o]; q = f.poly - f.poly.mean(0); w = np.linalg.svd(q, full_matrices=False)[2][0]; d = np.abs(w[0] * f.u + w[1] * f.v); lie[i] = d[0] > d[1] if abs(f.n[2]) > max(abs(f.n[0]), abs(f.n[1])) else d[2] < .7
         level.append((T[lie], N[lie], C[lie])); P.g[m] = [(T[~lie], N[~lie], C[~lie])]
         if lie.all(): del P.g[m]
     if level and sum(len(l[0]) for l in level): P.g["beam"] = level
