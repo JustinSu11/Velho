@@ -100,6 +100,7 @@ def finish(P, name, G, look, color, top, rng, tris=9000, pages=1, unit_=1., hang
     at = lambda q, x, o=1: nd.map_coordinates(q, ((x - lo) / v - .5).T, order=o, mode="nearest")
     way = lambda g, x: S.unit(np.stack([at(c, x) for c in g], -1))
     W = V * v + lo + .5 * v; N = way(soft, W); n_ = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]); flip = (n_ * N[F].mean(1)).sum(1) < 0; F[flip] = F[flip][:, ::-1]
+    n_[flip] *= -1; own = np.zeros_like(W); [np.add.at(own, F[:, j], n_) for j in range(3)]; own = S.unit(own); off = (N * own).sum(1) < .8; N[off] = S.unit(N[off] * .25 + own[off])       # where the soft shape leans away from the triangles, a pale splinter would show
     area = np.linalg.norm(n_, axis=1); F = F[area > 1e-9]; c = W[F].mean(1); foot0 = max(W[:, 2].min(), 0); high = W[:, 2].max()
     ways = np.quantile(c[:, 2], np.linspace(0, 1, pages + 1)); ways[-1] += 1; ways[0] -= 1; out = []
     for k in range(pages):
@@ -162,7 +163,7 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     dx, dy = ((hx - h0) * (1 - .8 * grown) + gx * grown) / e, ((hy - h0) * (1 - .8 * grown) + gy * grown) / e; full = S.unit(fine - T * (dx * 1.1)[:, None] - B * (dy * 1.1)[:, None])
     nt = np.stack([(full * T).sum(1), (full * B).sum(1), np.maximum((full * n).sum(1), .15)], 1); nt = S.unit(nt)
     wide_ = (np.linalg.norm(np.cross(e1, e2), axis=1).mean() / np.abs(det).mean()) ** .5 / SIZE       # studs in one pixel
-    tile = np.clip(512 * wide_ * 1.15, 6 * u, 60); grain_, g0 = _sharp(look, pl, n, tile); s_ = tile / 512 * 1.5; gx, gy = (_sharp(look, pl + T * s_, n, tile)[1] - g0), (_sharp(look, pl + B * s_, n, tile)[1] - g0); dull = (1 - .75 * grown)[:, None]
+    tile = np.clip(512 * wide_ * 1.15, 5 * u, 60); grain_, g0 = _sharp(look, pl, n, tile); grain_ = grain_ + .6 * (_sharp(look, pl[:, [1, 2, 0]] + 3.1, n[:, [1, 2, 0]], tile * .43)[0] - 1); s_ = tile / 512 * 1.5; gx, gy = (_sharp(look, pl + T * s_, n, tile)[1] - g0), (_sharp(look, pl + B * s_, n, tile)[1] - g0); dull = (1 - .75 * grown)[:, None]
     nt = S.unit(nt - np.stack([gx, gy, gx * 0], 1) * 2.6 * dull * nt[:, 2:]); nt[:, 2] = np.maximum(nt[:, 2], .4); nt = S.unit(nt)
     # light that a painter puts in: shut corners dark, worn edges pale, a soft change of tone from foot to top
     shut = np.ones(len(p)); q = p + fine * v * .5
@@ -170,7 +171,7 @@ def _paint(V, N, F, uv, at, way, gr, wide, wider, f, look, color, top, o, luck):
     edge = np.clip((at(wide, p)) / v * 1.5 - .1, 0, 1) * (.45 + .55 * step(-.4, .5, noise(pl, 1.3 * u, 0))); bulge = np.clip(at(wider, p) / v * .32, -1, 1)
     brush = fbm(pl + np.stack([noise(pl, 2 * u, 2)] * 3, -1) * .4 * u, 1.5 * u, 1, (1.5, 1.5, .6), 3); big = fbm(pl, 11 * u, 0, n=2); lift = step(0, 1, z / max(o["high"] - o["foot0"], 1e-6))
     m1, near, tone = chisel(p + np.stack([noise(p + luck * .37, 2.2 * u, i) for i in range(3)], -1) * .13 * u, 1.7 * u, 2, (1, 1, 1.7) if look == "cliff" else (1, 1, 1))
-    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .1 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - (.4 if look == "cliff" else .2) * crack; val += (.42 if look == "cliff" else .24) * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1); val *= 1 + .06 * fbm(pl, .16 * u, 2, n=2) - .2 * step(.3, .6, noise(pl, .3 * u, 1)) * step(-.1, .5, noise(pl, 3 * u, 2))
+    val = (.7 + .3 * lift) * (1 + .13 * brush + .13 * big + .1 * bulge + .07 * tone + .1 * fbm(pl, .45 * u, 1)); val *= .3 + .7 * shut; val *= 1 - (.4 if look == "cliff" else .2) * crack; val += (.3 if look == "cliff" else .24) * edge * (1 - crack) * (.4 + .6 * shut); val += .055 * np.clip(fine[:, 2], -.6, 1); val *= 1 + .06 * fbm(pl, .16 * u, 2, n=2) - .2 * step(.3, .6, noise(pl, .3 * u, 1)) * step(-.1, .5, noise(pl, 3 * u, 2))
     run = step(.25, .8, noise(pl, 1.1 * u, 0, (1, 1, 9)) * .8 + .3 * noise(pl, 6 * u, 2)) * (np.abs(fine[:, 2]) < .6); val *= 1 - .42 * run; spot_ = step(.15, .75, fbm(pl, 2.8 * u, 3) + .35 * noise(pl, 8 * u, 1)); val *= 1 - .22 * spot_
     base = color
     if o["src"]: d, i = o["src"][0].query(p, 5, workers=-1); w_ = 1 / (d + .1 * u) ** 2; base = (o["src"][1][i] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
