@@ -218,7 +218,9 @@ for mat, skin in scene.skins do
 	v.StudsPerTile = skin[2]
 	v.ColorMapContent = image(skin[1], SHADE)
 	v.NormalMapContent = image(skin[1] .. "_n")
-	v.RoughnessMapContent = if skin[1] == "ripple" then STILL else image("rough")
+	v.RoughnessMapContent = if skin[1] == "ripple"
+		then STILL
+		else image(if mat == "pave" then "damp" elseif mat == "wood" or mat == "beam" then "worn" else "rough")
 	v.Parent = MaterialService
 end
 
@@ -715,6 +717,25 @@ motes(Vector3.new(0, 102, -108), Vector3.new(14, 8, 14), WARM, 50, 9, 0.5)
 motes(Vector3.new(0, 10, -98), Vector3.new(18, 16, 10), WARM, 16, 1.5, 0.3)
 motes(Vector3.new(58, 3, -22), Vector3.new(36, 5, 36), SICK, 40, 2.5, 0.4)
 motes(Vector3.new(0, 18, 0), Vector3.new(190, 32, 190), Color3.fromRGB(236, 255, 206), 110, 0.7, 0.15)
+
+-- the acid boils: bubbles that swell and burst on the pool
+fx("ParticleEmitter", {
+	Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	Color = ColorSequence.new(Color3.fromRGB(190, 255, 110)),
+	LightEmission = 0.6,
+	LightInfluence = 0,
+	Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.85, 0.9),
+		NumberSequenceKeypoint.new(1, 0),
+	}),
+	Transparency = NumberSequence.new(0.35),
+	Lifetime = NumberRange.new(0.8, 1.6),
+	Rate = 14,
+	Speed = NumberRange.new(0.1, 0.4),
+	Shape = Enum.ParticleEmitterShape.Cylinder,
+	ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+}, anchor(Vector3.new(58, 1.2, -22), Vector3.new(0.4, 16, 16)))
 
 -- mist that lies on the ground, thickest round the acid
 for _, m in { { 0, 0, 150, 150, 5 }, { 58, -22, 50, 50, 6 }, { -80, -20, 40, 110, 4 }, { 88, 20, 30, 120, 4 } } do
