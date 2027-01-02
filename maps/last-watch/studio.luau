@@ -371,6 +371,34 @@ for _, info in scene.parts do
 end
 print(("art: %d parts, %.1f s"):format(#scene.parts, os.clock() - started))
 
+-- Leaves among the far crowns, only for their shade. The small ones break the round shadow of a giant's head and the edge
+-- of the sunlit paving into leaf shade. The large ones keep the low sun off the edges of the two giants at the gate and of
+-- the stone before the acid: it comes from behind them and draws thin, broken white lines.
+-- Not bushes: the sun turns those cream, and they show as a white spot. Where the shade falls, how high, how large.
+for i, s in
+	{
+		{ Vector3.new(2, 0, -18), 125, 20 },
+		{ Vector3.new(6, 0, -11), 125, 20 },
+		{ Vector3.new(13, 0, -7), 125, 20 },
+		{ Vector3.new(21, 0, -9), 125, 20 },
+		{ Vector3.new(27, 0, -15), 125, 20 },
+		{ Vector3.new(9, 0, -24), 125, 20 },
+		{ Vector3.new(-12, 0, -4), 125, 20 },
+		{ Vector3.new(-8, 0, -16), 125, 20 },
+		{ Vector3.new(50, 50, -110), 105, 90 },
+		{ Vector3.new(-50, 50, -110), 105, 90 },
+		{ Vector3.new(34, 9, -24), 118, 42 },
+	}
+do
+	local at: Vector3 = s[1]
+	local p = first.tree_c_card:Clone()
+	p.Name = "ShadeLeaves"
+	p.CanCollide, p.CanQuery, p.CastShadow = false, false, true
+	p.Size = p.Size.Unit * s[3]
+	p.CFrame = CFrame.new(at + SUN * ((s[2] - at.Y) / SUN.Y)) * CFrame.Angles(0, i * 2.4, 0)
+	p.Parent = art
+end
+
 -- the floor you stand on, and walls you can't see at the foot of the cliffs
 local solid = folder("Collision")
 local function block(size: Vector3, cf: CFrame)
@@ -457,10 +485,10 @@ local L: any = Lighting
 pcall(function()
 	L.LightingStyle = Enum.LightingStyle.Realistic
 end)
-L.Brightness = 4
+L.Brightness = 3.1
 L.Ambient = Color3.fromRGB(134, 150, 172)
 L.OutdoorAmbient = Color3.fromRGB(140, 160, 184)
-L.ColorShift_Top = Color3.fromRGB(255, 206, 136)
+L.ColorShift_Top = Color3.fromRGB(255, 216, 168) -- any yellower, and the paving outshines the gate
 L.EnvironmentDiffuseScale = 0.35
 L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
@@ -564,7 +592,11 @@ for _, l in scene.lights do
 		range = 40
 	end
 	fx("PointLight", {
-		Color = if l.kind == "warm" then WARM elseif l.kind == "pale" then PALE else SICK,
+		Color = if l.kind == "warm" and at.Z > 80
+			then Color3.fromRGB(255, 222, 186) -- at the arrival, or the soil turns orange
+			elseif l.kind == "warm" then WARM
+			elseif l.kind == "pale" then PALE
+			else SICK,
 		Range = range,
 		Brightness = strong,
 		Shadows = false,
@@ -611,7 +643,9 @@ local function aim(from: Vector3, to: Vector3, name: string, props: { [string]: 
 	end
 end
 -- the campfire on the tent and the crate next to it
-aim(Vector3.new(64, 5, 51), Vector3.new(73, 5, 61), "Camp", { Color = WARM, Range = 26, Angle = 110, Brightness = 4 })
+aim(Vector3.new(64, 5, 51), Vector3.new(73, 5, 61), "Camp", { Color = WARM, Range = 32, Angle = 110, Brightness = 5.5 })
+-- and on the near side of the wagon
+aim(Vector3.new(63, 5, 52), Vector3.new(50, 3, 50), "Camp", { Color = WARM, Range = 28, Angle = 110, Brightness = 1.5 })
 -- a weak cool edge on both sides of the giant behind the camp, or it sinks into the trunks
 for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 	aim(at, Vector3.new(121, 48, 62), "Edge", {
@@ -626,6 +660,12 @@ end
 local ember = anchor(Vector3.new(106, 46, 52))
 ember.Name = "Ember"
 fx("PointLight", { Color = WARM, Range = 38, Brightness = 3.5, Shadows = false }, ember)
+aim(
+	Vector3.new(104, 44, 51),
+	Vector3.new(119, 62, 59),
+	"Ember",
+	{ Color = WARM, Range = 40, Angle = 60, Brightness = 5 }
+)
 -- a cool edge on the big trunk left of that giant, which is black without mist in front of it
 for _, t in
 	{
@@ -642,19 +682,6 @@ aim(
 	"Shade",
 	{ Color = Color3.fromRGB(255, 214, 150), Range = 38, Angle = 100, Brightness = 2.2 }
 )
--- stronger than this, the grazing light turns the stone edges into white sparkling pixels
--- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
-for _, e in
-	{
-		{ Vector3.new(-92, 66, -128), Vector3.new(-50, 58, -116), WARM },
-		{ Vector3.new(92, 66, -128), Vector3.new(50, 58, -116), WARM },
-		{ Vector3.new(-150, 62, -96), Vector3.new(-122, 50, -66), PALE },
-		{ Vector3.new(-156, 60, -8), Vector3.new(-126, 46, 20), PALE },
-		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
-	}
-do
-	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM then 1.2 else 1.5 })
-end
 -- the acid tree: a cool edge on the side of the camp, green from the pool on its foot
 aim(
 	Vector3.new(104, 44, 14),
@@ -884,6 +911,7 @@ for _, g in
 		{ Vector3.new(0, 0, -150), 170, 190, 0.46, GOLD }, -- the last tower and its two giants
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
+		{ Vector3.new(132, 0, -46), 150, 130, 0.36, COOL }, -- a pale gap between its trunks and the forest
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
 		{ Vector3.new(136, 0, 72), 120, 120, 0.48, COOL }, -- thin mist between the trunks around it
 		{ Vector3.new(-152, 0, 24), 130, 150, 0.42, COOL }, -- the giant without a head
@@ -915,30 +943,24 @@ do
 	}, anchor(at))
 end
 
--- Clouds behind the tower. The dome stands beyond the end of the fog, which hides everything painted on it, so these
--- hang closer: bands of torn noise, soft at all four edges. They stand still and face the arena: turned to the camera
--- they tilt and streak across the treetops when you see them from the side. Middle, length, height.
-local puffs = buffer.create(256 * 64 * 4)
-for y = 0, 63 do
+-- One broken cloud bank behind the tower. The dome stands beyond the end of the fog, which hides everything painted
+-- on it, so this hangs closer. It stands still and faces the arena: turned to the camera it tilts and streaks across
+-- the treetops when you see it from the side.
+local puffs = buffer.create(256 * 128 * 4)
+for y = 0, 127 do
 	for x = 0, 255 do
-		local u, v = (x - 127.5) / 128, (y - 31.5) / 32
-		local n = math.noise(x / 46, y / 17, 3.3)
-			+ 0.5 * math.noise(x / 20, y / 8, 9.1)
-			+ 0.12 * math.noise(x / 9, y / 5, 5.7)
-		local soft = ((1 - u * u) * (1 - v * v)) ^ 1.5
+		local u, v = (x - 127.5) / 128, (y - 63.5) / 64
+		local n = math.noise(x / 40, y / 32, 3.3)
+			+ 0.5 * math.noise(x / 19, y / 16, 9.1)
+			+ 0.25 * math.noise(x / 9, y / 7, 5.7)
+		local soft = (1 - u * u) * (1 - v * v)
 		buffer.writeu32(puffs, (y * 256 + x) * 4, 0xFFFFFF)
-		buffer.writeu8(puffs, (y * 256 + x) * 4 + 3, math.clamp(n * 1.1 + 0.45, 0, 1) * soft * 255)
+		buffer.writeu8(puffs, (y * 256 + x) * 4 + 3, math.clamp((n + 0.3) * 1.6, 0, 1) * soft * 255)
 	end
 end
-local CLOUD = drawn(Vector2.new(256, 64), puffs)
-for _, c in
-	{
-		{ Vector3.new(-30, 159, -228), 220, 65 },
-		{ Vector3.new(-95, 199, -228), 250, 50 },
-		{ Vector3.new(-40, 220, -228), 230, 55 },
-		{ Vector3.new(-60, 252, -228), 270, 55 },
-	}
+local CLOUD = drawn(Vector2.new(256, 128), puffs)
 do
+	local c = { Vector3.new(-25, 190, -228), 340, 170 } -- middle, length, height
 	local half = Vector3.xAxis * c[2] / 2
 	local left, right = anchor(c[1] - half), anchor(c[1] + half)
 	left.Name = "Cloud"
