@@ -672,16 +672,12 @@ for _, at in { Vector3.new(96, 52, -4), Vector3.new(62, 56, -54), Vector3.new(48
 end
 -- cool light on the trees and cliff behind the camp, so that its fire stands out
 for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
-	fx(
-		"PointLight",
-		{
-			Color = Color3.fromRGB(150, 196, 232),
-			Range = 46,
-			Brightness = if at.X == 88 then 1.6 else 1.1,
-			Shadows = false,
-		},
-		anchor(at)
-	)
+	fx("PointLight", {
+		Color = Color3.fromRGB(150, 196, 232),
+		Range = 46,
+		Brightness = if at.X == 88 then 1.6 else 1.1,
+		Shadows = false,
+	}, anchor(at))
 end
 for _, f in scene.fires do
 	local at, big = Vector3.new(f[1], f[2], f[3]), math.clamp(f[4], 1.6, 9)
