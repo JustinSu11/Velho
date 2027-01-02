@@ -290,9 +290,12 @@ for _, info in scene.parts do
 		local ok, content = AssetService:CreateDataModelContentAsync(Content.fromObject(editable))
 		assert(ok == Enum.CreateContentResult.Success, "content: " .. info.mesh)
 		editable:Destroy()
+		-- The exact shape of one hood takes up to 80 seconds. On a standing giant it hangs 55 studs up, where nobody
+		-- can touch it. The fallen head lies in reach, so it stays exact.
+		local highHood = string.find(info.mesh, "_baked_hood") and info.piece ~= "warden_head"
 		-- a hull fills hollows, and a cliff's hollow holds the arrival
-		local shape = if (mat == "rock" or string.find(info.mesh, "^boulder"))
-				and not string.find(info.mesh, "^cliff")
+		local shape = if highHood
+				or (mat == "rock" or string.find(info.mesh, "^boulder")) and not string.find(info.mesh, "^cliff")
 			then Enum.CollisionFidelity.Hull
 			else Enum.CollisionFidelity.PreciseConvexDecomposition
 		made = AssetService:CreateMeshPartAsync(content, {
@@ -463,12 +466,12 @@ L.EnvironmentSpecularScale = 0.05
 L.ExposureCompensation = 0.1
 L.ShadowSoftness = 0.2
 L.GlobalShadows = true
-local HAZE = Color3.fromRGB(122, 150, 162) -- paler and cooler than anything near
+local HAZE = Color3.fromRGB(132, 158, 168) -- paler and cooler than anything near
 -- Plain fog, and a dome in nearly the same color: far things melt into the sky.
 L.FogColor = HAZE
 -- Clear round the player, then thicker with every layer: stones, giants, trees, cliffs.
-L.FogStart = 95
-L.FogEnd = 480
+L.FogStart = 90
+L.FogEnd = 450
 -- The dome below hides this sky, but water mirrors it: black, or puddles turn bright blue.
 local mirrored: { [string]: any } = { CelestialBodiesShown = false, StarCount = 0 }
 for _, side in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
@@ -544,7 +547,7 @@ for _, l in scene.lights do
 	if l.kind == "pale" then
 		strong *= 0.4
 	elseif at.Z < -105 and at.Y < 20 then -- behind the arch, the brightest spot of the way on
-		strong *= 2.5
+		strong *= 2.3
 	elseif l.range == 50 then -- the campfire
 		strong *= 1.3
 	end
@@ -611,9 +614,16 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 		Color = Color3.fromRGB(150, 190, 255),
 		Range = 58,
 		Angle = 80,
-		Brightness = 5,
+		Brightness = 1.5, -- stronger, it burns blue-white spots under the arms
 	})
 end
+-- the glow of the camp on that giant from below, so that it stands out from the trunks
+aim(
+	Vector3.new(96, 14, 54),
+	Vector3.new(121, 50, 60),
+	"Ember",
+	{ Color = WARM, Range = 60, Angle = 60, Brightness = 4 }
+)
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
 for _, e in
 	{
@@ -628,7 +638,7 @@ do
 		e[1],
 		e[2],
 		"Rim",
-		{ Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM and e[1].X < 0 then 8 else 3 }
+		{ Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] ~= WARM then 3 elseif e[1].X < 0 then 8 else 6 }
 	)
 end
 -- the acid tree: a cool edge on the side of the camp, green from the pool on its foot
@@ -664,6 +674,20 @@ aim(
 	"Stone",
 	{ Color = PALE, Range = 32, Angle = 60, Brightness = 2 }
 )
+-- the stone to the left of it, or its carving drowns in the shade
+aim(
+	Vector3.new(4, 11, -26),
+	Vector3.new(20, 7, -39),
+	"Stone",
+	{ Color = PALE, Range = 30, Angle = 60, Brightness = 1.6 }
+)
+-- the fallen cabin left of the tower, or it is a dark tangle
+aim(
+	Vector3.new(-36, 22, -44),
+	Vector3.new(-28, 9, -65),
+	"Cabin",
+	{ Color = WARM, Range = 40, Angle = 80, Brightness = 4 }
+)
 -- behind the well, so that the puddle in its shadow looks wet and not like a stain
 fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.2, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
 -- the giant you see when you look back from the gate
@@ -682,7 +706,7 @@ for _, at in { Vector3.new(88, 26, 82), Vector3.new(62, 24, 92) } do
 	fx("PointLight", {
 		Color = Color3.fromRGB(150, 196, 232),
 		Range = 46,
-		Brightness = if at.X == 88 then 1.6 else 1.1,
+		Brightness = if at.X == 88 then 0.9 else 1.1,
 		Shadows = false,
 	}, anchor(at))
 end
