@@ -552,7 +552,7 @@ for _, l in scene.lights do
 	if l.kind == "sick" then
 		range *= 0.55 -- further out it paints the standing stones green
 	elseif range == 50 then
-		range = 32 -- further out the campfire turns a trunk orange that stands alone in the view of the giant
+		range = 42 -- further out the campfire turns a trunk orange that stands alone in the view of the giant
 	elseif at.Z < -105 and at.Y < 20 then
 		range = 40
 	end
@@ -656,6 +656,13 @@ aim(
 	Vector3.new(-48, 1, -12),
 	"Oil",
 	{ Color = WARM, Range = 24, Angle = 100, Brightness = 3 }
+)
+-- the standing stone that is first on the way to the acid stands in the shade: a soft light on its front
+aim(
+	Vector3.new(14, 10, -20),
+	Vector3.new(34, 7, -24),
+	"Stone",
+	{ Color = PALE, Range = 32, Angle = 60, Brightness = 2 }
 )
 -- behind the well, so that the puddle in its shadow looks wet and not like a stain
 fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.2, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
@@ -788,7 +795,7 @@ for y = 0, 3 do
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
 -- foot, width, how clear, and the light where it lands
-for _, sh in { { 66, 58, 22, 0.74, 80 }, { -37, -8, 11, 0.7, 40 } } do
+for _, sh in { { 66, 58, 22, 0.82, 80 }, { -37, -8, 11, 0.79, 50 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	if sh[5] > 0 then -- the faint pool of light where it lands
@@ -803,8 +810,8 @@ for _, sh in { { 66, 58, 22, 0.74, 80 }, { -37, -8, 11, 0.7, 40 } } do
 	fx("Beam", {
 		Attachment0 = fx("Attachment", {}, top),
 		Attachment1 = fx("Attachment", {}, foot),
-		Width0 = sh[3] * 1, -- the soft edges take up much of the width
-		Width1 = sh[3] * 2,
+		Width0 = sh[3] * 1.5, -- the soft edges take up much of the width
+		Width1 = sh[3] * 2.8,
 		Segments = 20, -- with one, it only knows the clear ends and stays invisible
 		FaceCamera = true,
 		LightEmission = 0.5,
