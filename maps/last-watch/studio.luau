@@ -623,9 +623,26 @@ for _, at in { Vector3.new(140, 52, 38), Vector3.new(108, 52, 92) } do
 end
 -- the small fire in the bowl of that giant lights its chest and face from above the rim. A lamp from below would
 -- light the underside of the bowl, where no fire is.
-local ember = anchor(Vector3.new(107, 42, 53))
+local ember = anchor(Vector3.new(106, 46, 52))
 ember.Name = "Ember"
-fx("PointLight", { Color = WARM, Range = 30, Brightness = 3, Shadows = false }, ember)
+fx("PointLight", { Color = WARM, Range = 38, Brightness = 3.5, Shadows = false }, ember)
+-- a cool edge on the big trunk left of that giant, which is black without mist in front of it
+for _, t in
+	{
+		{ Vector3.new(112, 34, 12), Vector3.new(97, 26, 30), 5, 90 },
+		{ Vector3.new(100, 23, 24), Vector3.new(114, 32, 20), 2, 130 },
+	}
+do
+	aim(t[1], t[2], "Trunk", { Color = Color3.fromRGB(170, 200, 245), Range = 40, Angle = t[4], Brightness = t[3] })
+end
+-- the round shadow right of the middle: warm fill, so that it reads as leaf shade and not as a hole
+aim(
+	Vector3.new(14, 24, -24),
+	Vector3.new(14, 0, -22),
+	"Shade",
+	{ Color = Color3.fromRGB(255, 214, 150), Range = 38, Angle = 100, Brightness = 2.2 }
+)
+-- stronger than this, the grazing light turns the stone edges into white sparkling pixels
 -- light that catches the outer edge of what you steer by: the giants beside the tower, the two on the left, the acid tree
 for _, e in
 	{
@@ -636,12 +653,7 @@ for _, e in
 		{ Vector3.new(128, 70, -72), Vector3.new(94, 58, -32), PALE },
 	}
 do
-	aim(
-		e[1],
-		e[2],
-		"Rim",
-		{ Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] ~= WARM then 3 elseif e[1].X < 0 then 8 else 6 }
-	)
+	aim(e[1], e[2], "Rim", { Color = e[3], Range = 60, Angle = 85, Brightness = if e[3] == WARM then 1.2 else 1.5 })
 end
 -- the acid tree: a cool edge on the side of the camp, green from the pool on its foot
 aim(
@@ -698,7 +710,7 @@ aim(
 	{ Color = WARM, Range = 40, Angle = 80, Brightness = 4 }
 )
 -- behind the well, so that the puddle in its shadow looks wet and not like a stain
-fx("PointLight", { Color = PALE, Range = 26, Brightness = 1.6, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
+fx("PointLight", { Color = PALE, Range = 26, Brightness = 1, Shadows = false }, anchor(Vector3.new(-16, 7, -22)))
 -- the giant you see when you look back from the gate
 aim(
 	Vector3.new(-52, 60, 72),
@@ -828,7 +840,7 @@ for y = 0, 3 do
 end
 local SOFT = drawn(Vector2.new(128, 4), fade)
 -- foot, width, how clear, and the light where it lands
-for _, sh in { { 66, 58, 22, 0.82, 80 }, { -37, -8, 11, 0.79, 50 } } do
+for _, sh in { { 66, 58, 22, 0.88, 80 }, { -37, -8, 11, 0.88, 50 } } do
 	local foot = anchor(Vector3.new(sh[1], -1, sh[2]))
 	local top = anchor(Vector3.new(sh[1] - 56, 170, sh[2] + 30))
 	if sh[5] > 0 then -- the faint pool of light where it lands
@@ -858,7 +870,7 @@ for _, sh in { { 66, 58, 22, 0.82, 80 }, { -37, -8, 11, 0.79, 50 } } do
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.25, 1),
 			NumberSequenceKeypoint.new(0.55, sh[4]),
-			NumberSequenceKeypoint.new(0.8, sh[4] + 0.06),
+			NumberSequenceKeypoint.new(0.8, sh[4] + 0.04),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, top)
@@ -873,6 +885,7 @@ for _, g in
 		{ Vector3.new(0, 0, -215), 420, 230, 0.45, COOL }, -- the forest behind them
 		{ Vector3.new(150, 0, -52), 130, 170, 0.42, COOL }, -- the acid tree
 		{ Vector3.new(152, 0, 80), 110, 150, 0.42, COOL }, -- the giant behind the camp
+		{ Vector3.new(136, 0, 72), 120, 120, 0.48, COOL }, -- thin mist between the trunks around it
 		{ Vector3.new(-152, 0, 24), 130, 150, 0.42, COOL }, -- the giant without a head
 		{ Vector3.new(-156, 0, -84), 120, 150, 0.42, COOL }, -- the giant left of the tower
 		{ Vector3.new(-40, 0, 170), 260, 170, 0.42, COOL }, -- the way you came
@@ -903,7 +916,8 @@ do
 end
 
 -- Clouds behind the tower. The dome stands beyond the end of the fog, which hides everything painted on it, so these
--- hang close: bands of torn noise, soft at all four edges. Middle, length, height, how clear.
+-- hang closer: bands of torn noise, soft at all four edges. They stand still and face the arena: turned to the camera
+-- they tilt and streak across the treetops when you see them from the side. Middle, length, height.
 local puffs = buffer.create(256 * 64 * 4)
 for y = 0, 63 do
 	for x = 0, 255 do
@@ -919,30 +933,33 @@ end
 local CLOUD = drawn(Vector2.new(256, 64), puffs)
 for _, c in
 	{
-		{ Vector3.new(5, 142, -165), 230, 52, 0.1 },
-		{ Vector3.new(-75, 178, -160), 200, 40, 0.3 },
-		{ Vector3.new(70, 196, -170), 220, 44, 0.3 },
-		{ Vector3.new(-5, 225, -165), 280, 44, 0.4 },
+		{ Vector3.new(-30, 159, -228), 220, 65 },
+		{ Vector3.new(-95, 199, -228), 250, 50 },
+		{ Vector3.new(-40, 220, -228), 230, 55 },
+		{ Vector3.new(-60, 252, -228), 270, 55 },
 	}
 do
 	local half = Vector3.xAxis * c[2] / 2
-	local left = anchor(c[1] - half)
+	local left, right = anchor(c[1] - half), anchor(c[1] + half)
 	left.Name = "Cloud"
+	for _, side in { left, right } do
+		side.CFrame *= CFrame.Angles(math.rad(90), 0, 0) -- stands the band upright
+	end
 	fx("Beam", {
 		Attachment0 = fx("Attachment", {}, left),
-		Attachment1 = fx("Attachment", {}, anchor(c[1] + half)),
+		Attachment1 = fx("Attachment", {}, right),
 		Width0 = c[3],
 		Width1 = c[3],
 		Segments = 20,
-		FaceCamera = true,
-		LightEmission = 0.5,
+		FaceCamera = false,
+		LightEmission = 0.8,
 		LightInfluence = 0,
 		TextureContent = CLOUD,
 		TextureMode = Enum.TextureMode.Stretch,
 		TextureLength = 1,
 		TextureSpeed = 0,
 		Color = ColorSequence.new(Color3.fromRGB(240, 238, 210)),
-		Transparency = NumberSequence.new(c[4]),
+		Transparency = NumberSequence.new(0),
 	}, left)
 end
 
